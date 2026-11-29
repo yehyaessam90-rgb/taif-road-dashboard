@@ -771,3 +771,12 @@ body.g-dragging, body.g-dragging * { user-select: none !important; }
 .tbl .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11.5px; white-space: nowrap; }
 .tbl tr.tot td { border-top: 2px solid var(--border); }
 .chip { display: inline-block; padding: 1px 7px; border-radius: 10px; background: var(--grid); font-size: 11px; white-space: nowrap; }
+
+.ch-day.stale span { color: var(--warn); }
+.ch-day.on.stale span { color: #ffe3a3; }
+.tbl tr.ch-stale td { color: var(--text-2); }
+.ch-dash-bar { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.ch-deck { width: 100%; aspect-ratio: 16 / 9; background: #1b2420; border-radius: 10px; overflow: hidden; display: flex; align-items: center; justify-content: center; color: #cfd8d3; }
+.ch-dash:fullscreen { background: #111; padding: 12px; display: flex; flex-direction: column; }
+.ch-dash:fullscreen .ch-deck { flex: 1; aspect-ratio: auto; }
+.ch-dash:fullscreen h3 { color: #eee; }

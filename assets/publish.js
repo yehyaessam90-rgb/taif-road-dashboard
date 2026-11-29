@@ -31,6 +31,7 @@
     const ev = ls.get('trd_events');
     if (ev) { const d = JSON.parse(ev), t = JSON.stringify(d.events); out.push({ id: 'events', label: 'Events (NCO letters)', path: 'data/events.json', key: t, pubKey: x => JSON.stringify(JSON.parse(x).events), bytes: () => enc(JSON.stringify(Object.assign({}, d, { updated: new Date().toISOString().slice(0, 10) }), null, 2)) }); }
     if (window.CH035 && CH035.localData) { const t = await CH035.localData(); if (t) out.push({ id: 'ch035', label: 'Chainage 0.00 – 3.50 daily reports', path: 'data/ch035.json', key: t, bytes: () => enc(t), pubKey: x => JSON.stringify(JSON.parse(x)) }); }
+    if (window.CH035 && CH035.localDecks) for (const k of await CH035.localDecks()) out.push({ id: 'ch035deck-' + k.date, label: 'Chainage 0.00 – 3.50 · Daily Dashboard ' + k.date, path: 'data/ch035/' + k.date + '.pptx', key: b64(k.bytes), bytes: () => k.bytes, bin: true });
     const H = hashes();
     let save = false;
     for (const it of out) {
