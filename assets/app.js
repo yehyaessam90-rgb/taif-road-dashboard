@@ -953,12 +953,25 @@
     if (name === 'import' && !isAdmin()) name = 'overview';
     if (!$('#tab-' + name)) name = 'overview';
     $$('.tab').forEach(t => t.classList.toggle('active', t.dataset.tab === name));
+    { const t = document.querySelector('.side .tab.active, .tabs .tab.active'); if ($('#sideCur') && t) $('#sideCur').textContent = t.textContent.trim(); document.body.classList.remove('side-open'); }
     $$('.panel').forEach(p => p.classList.toggle('active', p.id === 'tab-' + name));
     Object.values(Chart.instances || {}).forEach(c => { try { c.resize(); } catch (e) { } });
     try { localStorage.setItem('trd_tab', name); } catch (e) { }
     if (window.APP && APP.onTab) APP.onTab(name);
   }
   $$('.tab').forEach(t => t.onclick = () => showTab(t.dataset.tab));
+  // side navigation: collapse to icons (desktop, remembered) or open as a drawer (narrow screens)
+  const narrow = () => matchMedia('(max-width: 900px)').matches;
+  try { if (localStorage.getItem('trd_side') === 'mini') document.body.classList.add('side-mini'); } catch (e) { }
+  if ($('#sideTog')) $('#sideTog').onclick = () => {
+    if (narrow()) { document.body.classList.toggle('side-open'); return; }
+    const mini = document.body.classList.toggle('side-mini');
+    try { localStorage.setItem('trd_side', mini ? 'mini' : ''); } catch (e) { }
+    setTimeout(() => Object.values(Chart.instances || {}).forEach(c => { try { c.resize(); } catch (e) { } }), 220);
+  };
+  if ($('#sideBack')) $('#sideBack').onclick = () => document.body.classList.remove('side-open');
+  const tabsH = () => { const n = $('.tabs'); if (n) document.documentElement.style.setProperty('--tabs-h', n.offsetHeight + 'px'); };
+  tabsH(); addEventListener('resize', tabsH);
   $('#fsBtn').onclick = () => {
     if (!document.fullscreenElement) (document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen).call(document.documentElement);
     else (document.exitFullscreen || document.webkitExitFullscreen).call(document);

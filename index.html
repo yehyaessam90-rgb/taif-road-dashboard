@@ -33,7 +33,7 @@
   try { if (localStorage.getItem('trd_admin') === 'bb132136cba17058787561571dffaa8bfe3d15bac2e1d651b5f0fb7f76dfd34b') document.documentElement.classList.add('admin'); } catch (e) { }
 </script>
 <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="assets/styles.css?v=202611301000">
+<link rel="stylesheet" href="assets/styles.css?v=202611301400">
 <script>
   window.addEventListener('error', function (e) {
     var b = document.getElementById('jsErr');
@@ -41,8 +41,8 @@
     b.innerHTML = '⚠ The page did not load completely (' + (e.message || 'script error') + '). Press <b>Ctrl + F5</b> to reload the latest version.';
   });
 </script>
-<script src="assets/vendor/chart.umd.min.js?v=202611301000"></script>
-<script src="assets/vendor/xlsx.full.min.js?v=202611301000"></script>
+<script src="assets/vendor/chart.umd.min.js?v=202611301400"></script>
+<script src="assets/vendor/xlsx.full.min.js?v=202611301400"></script>
 </head>
 <body>
 <header class="topbar">
@@ -68,21 +68,31 @@
 </header>
 
 <nav class="tabs" role="tablist">
-  <button class="tab active" data-tab="overview">Overview</button>
-  <button class="tab" data-tab="schedule">Schedule &amp; Gantt</button>
-  <button class="tab" data-tab="sop">Summary of Progress</button>
-  <button class="tab" data-tab="explorer">P6 Explorer</button>
-  <button class="tab" data-tab="resources">Resources</button>
-  <button class="tab" data-tab="junctions">Junctions</button>
-  <button class="tab" data-tab="ch035">Chainage 0.00 – 3.50</button>
-  <button class="tab" data-tab="outlook">Forecast</button>
-  <button class="tab" data-tab="weekly">Weekly Report</button>
-  <button class="tab" data-tab="events">Events</button>
-  <button class="tab" data-tab="compare">Compare Programmes</button>
-  <button class="tab" data-tab="logic">Logic Check</button>
+  <button class="side-tog" id="sideTog" title="Show / hide the page list" aria-label="Menu"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg><span id="sideCur">Overview</span></button>
   <button class="tab fin" data-tab="financial">Financial</button>
   <button class="tab import admin-only" data-tab="import">⇪ Import File</button>
 </nav>
+
+<div class="layout">
+<aside class="side" id="side" role="tablist" aria-label="Pages">
+  <div class="side-g">Progress</div>
+  <button class="tab active" data-tab="overview" title="Overview"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg><span>Overview</span></button>
+  <button class="tab" data-tab="schedule" title="Schedule & Gantt"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4M7 13h6M7 17h9"/></svg><span>Schedule &amp; Gantt</span></button>
+  <button class="tab" data-tab="sop" title="Summary of Progress"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span>Summary of Progress</span></button>
+  <button class="tab" data-tab="explorer" title="P6 Explorer"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-5-5"/></svg><span>P6 Explorer</span></button>
+  <button class="tab" data-tab="resources" title="Resources"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2 21c0-4 3-6.5 7-6.5s7 2.5 7 6.5M17 4a3.5 3.5 0 0 1 0 7M19 14.5c2 .8 3 2.8 3 6.5"/></svg><span>Resources</span></button>
+  <div class="side-g">Site</div>
+  <button class="tab" data-tab="junctions" title="Junctions"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 18h20M5 18V9h14v9M9 9V5h6v4M8 13h.01M12 13h.01M16 13h.01"/></svg><span>Junctions</span></button>
+  <button class="tab" data-tab="ch035" title="Chainage 0.00 – 3.50"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 21L10 3M17 21L14 3M12 6v2M12 11v2M12 16v2"/></svg><span>Chainage 0.00 – 3.50</span></button>
+  <button class="tab" data-tab="weekly" title="Weekly Report"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 2h9l5 5v15H6z"/><path d="M14 2v6h6M9 13h8M9 17h6"/></svg><span>Weekly Report</span></button>
+  <button class="tab" data-tab="events" title="Events"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h16v12H8l-4 4z"/><path d="M8 9h8M8 12h5"/></svg><span>Events</span></button>
+  <div class="side-g">Analysis</div>
+  <button class="tab" data-tab="outlook" title="Forecast"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17l6-6 4 4 8-8M15 7h6v6"/></svg><span>Forecast</span></button>
+  <button class="tab" data-tab="compare" title="Compare Programmes"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3v18M16 3v18M3 8h5M16 16h5M3 16h5M16 8h5"/></svg><span>Compare Programmes</span></button>
+  <button class="tab" data-tab="logic" title="Logic Check"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 12l2 2 4-4"/><path d="M12 2l8 4v6c0 5-3.5 8.5-8 10-4.5-1.5-8-5-8-10V6z"/></svg><span>Logic Check</span></button>
+</aside>
+<div class="side-back" id="sideBack"></div>
+<div class="content">
 
 <div id="pubBar" class="pub-bar admin-only"></div>
 <div id="banner" class="banner hidden"></div>
@@ -407,22 +417,24 @@
   <span id="footTxt" class="click" data-kpi="cv">Contract 20250928162 · RTCC – IC ICTAS JV · Consultant WSP · Client RCRC</span>
   <span class="muted">All amounts SAR</span>
 </footer>
+</div>
+</div>
 
 <div id="tooltipHost"></div>
-<script src="data/default-data.js?v=202611301000"></script>
-<script src="assets/xer.js?v=202611301000"></script>
-<script src="assets/app.js?v=202611301000"></script>
-<script src="assets/schedule.js?v=202611301000"></script>
-<script src="assets/weekly.js?v=202611301000"></script>
-<script src="assets/logic.js?v=202611301000"></script>
-<script src="assets/outlook.js?v=202611301000"></script>
-<script src="assets/revise.js?v=202611301000"></script>
-<script src="assets/events.js?v=202611301000"></script>
-<script src="assets/jmedia.js?v=202611301000"></script>
-<script src="assets/publish.js?v=202611301000"></script>
-<script src="assets/explorer.js?v=202611301000"></script>
-<script src="assets/sop.js?v=202611301000"></script>
-<script src="assets/ch035.js?v=202611301000"></script>
-<script src="assets/print.js?v=202611301000"></script>
+<script src="data/default-data.js?v=202611301400"></script>
+<script src="assets/xer.js?v=202611301400"></script>
+<script src="assets/app.js?v=202611301400"></script>
+<script src="assets/schedule.js?v=202611301400"></script>
+<script src="assets/weekly.js?v=202611301400"></script>
+<script src="assets/logic.js?v=202611301400"></script>
+<script src="assets/outlook.js?v=202611301400"></script>
+<script src="assets/revise.js?v=202611301400"></script>
+<script src="assets/events.js?v=202611301400"></script>
+<script src="assets/jmedia.js?v=202611301400"></script>
+<script src="assets/publish.js?v=202611301400"></script>
+<script src="assets/explorer.js?v=202611301400"></script>
+<script src="assets/sop.js?v=202611301400"></script>
+<script src="assets/ch035.js?v=202611301400"></script>
+<script src="assets/print.js?v=202611301400"></script>
 </body>
 </html>
