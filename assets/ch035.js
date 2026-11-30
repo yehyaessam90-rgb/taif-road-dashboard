@@ -38,12 +38,13 @@
   function parseWorkbook(XL, wb, fileName, forDate) {
     const R = sheet(XL, wb, /^report$/i);
     if (!R) throw new Error('No "Report" sheet — expected the Recovery or the Production Tracking Progress Report workbook');
-    let rep = null, no = null, rem = null;
+    let rep = null, no = null, rem = null, fin = null;
     for (let r = 0; r < 14; r++) for (let c = 0; c < 20; c++) {
       const v = txt(cell(R, r, c)); if (!v) continue;
       if (/^report date/i.test(v)) for (let k = c + 1; k < c + 4 && !rep; k++) rep = dstr(cell(R, r, k));
       if (/^report no/i.test(v)) for (let k = c + 1; k < c + 4 && !no; k++) no = txt(cell(R, r, k));
       if (/^remaining day/i.test(v)) for (let k = c + 1; k < c + 4 && rem === null; k++) if (isNum(cell(R, r, k))) rem = cell(R, r, k);
+      if (/completion date/i.test(v)) for (let k = c + 1; k < c + 4 && !fin; k++) fin = dstr(cell(R, r, k));
     }
     const date = forDate || fileDate(fileName) || rep;
     if (!date) throw new Error('Report date not found');
@@ -54,7 +55,7 @@
     for (let r = 14; r < (hdr > 0 ? hdr - 2 : 60); r++) {
       const item = txt(cell(R, r, 5)); if (!item || /^planned$/i.test(item)) continue;
       if (txt(cell(R, r, 0))) grp = txt(cell(R, r, 0));
-      sum.push([grp, item, /\/\//.test(item) ? 1 : 0, num(cell(R, r, 6)), num(cell(R, r, 7)), num(cell(R, r, 8)), num(cell(R, r, 10), 2), num(cell(R, r, 11), 2), dstr(cell(R, r, 12)), dstr(cell(R, r, 13)), num(cell(R, r, 14))]);
+      sum.push([grp, item, /\/\//.test(item) ? 1 : 0, num(cell(R, r, 6)), num(cell(R, r, 7)), num(cell(R, r, 8)), num(cell(R, r, 10), 2), num(cell(R, r, 11), 2), dstr(cell(R, r, 12)), dstr(cell(R, r, 13)), num(cell(R, r, 14)), r + 1, null]);
     }
     // activity table: section → group (has its own progress) → activity
     const acts = [];
@@ -67,7 +68,7 @@
     }
     const W = sheet(XL, wb, /^weight\s*%?$/i);
     const P = sheet(XL, wb, /^plan\s*&\s*actual/i);
-    let sys = [], overall = null, wsum = null, kind = 'pt';
+    let sys = [], overall = null, wsum = null, kind = 'pt', wtot = null;
     if (W) {
       // Recovery: weights = budgeted amount of each scope; planned / actual = the scope's line in the Report
       // (the Weight% sheet's own % columns are typed and not updated every day — kept only for reference)
@@ -77,11 +78,21 @@
       for (let r = h + 1; h >= 0 && r < W.length; r++) {
         const row = W[r] || [], n = txt(row[0]);
         if (row.some(x => /^sum$/i.test(txt(x) || ''))) { const v = row.filter(isNum); wsum = { plan: num(v[0]), act: num(v[1]) }; break; }
-        if (n && isNum(row[1])) rows.push({ n, amt: row[1], tp: num(row[3]), ta: num(row[4]) });
+        if (n && isNum(row[1])) rows.push({ n, amt: row[1], tp: num(row[3]), ta: num(row[4]), xr: r + 1 });
       }
       const tot = rows.reduce((s, x) => s + x.amt, 0) || 1;
       const heads = {}; sum.filter(x => x[2]).forEach(x => { heads[skey(x[0])] = x; });
-      sys = rows.map(x => { const hd = heads[skey(x.n)]; return [x.n, num(x.amt / tot, 6), hd ? hd[4] : x.tp, hd ? hd[5] : x.ta, Math.round(x.amt), hd ? 1 : 0]; });
+      sys = rows.map(x => { const hd = heads[skey(x.n)]; return [x.n, num(x.amt / tot, 6), hd ? hd[4] : x.tp, hd ? hd[5] : x.ta, Math.round(x.amt), hd ? 1 : 0, x.xr, x.tp, x.ta]; });
+      wtot = Math.round(tot);
+      // the numbers behind each Report line: budget / earned from "Programme", planned units from "Distributed"
+      const PG = sheet(XL, wb, /^programme$/i) || [], DS = sheet(XL, wb, /^distributed$/i) || [];
+      const k1 = v => (txt(v) || '').toLowerCase(), agg = {};
+      const add = (k, i, v) => { const a = agg[k] || (agg[k] = [0, 0, 0, 0, 0]); a[i] += v; };
+      PG.forEach((row, i) => { if (i < 9 || !row || !txt(row[8]) || !isNum(row[16])) return; const a = k1(row[8]), b = a + '|' + k1(row[9]); [a, b].forEach(k => { add(k, 0, row[16]); add(k, 1, isNum(row[30]) ? row[30] : 0); add(k, 4, 1); }); });
+      const dh = DS[0] || [], ci = re => dh.findIndex(h => re.test(txt(h) || ''));
+      const cD = ci(/^date$/i), cU = ci(/daily units/i), cS = ci(/^system$/i), cB = ci(/^subsystem$/i);
+      if (cD >= 0 && cU >= 0 && cS >= 0) DS.forEach((row, i) => { if (!i || !row || !isNum(row[cU]) || !txt(row[cS])) return; const a = k1(row[cS]), b = a + '|' + k1(row[cB]), d = dstr(row[cD]); [a, b].forEach(k => { add(k, 3, row[cU]); if (d && d <= rep) add(k, 2, row[cU]); }); });
+      sum.forEach(x => { const g = agg[x[2] ? k1(x[0]) : k1(x[0]) + '|' + k1(x[1])]; if (g) x[12] = [Math.round(g[0]), Math.round(g[1]), +g[2].toFixed(2), +g[3].toFixed(2), g[4]]; });
       overall = { plan: num(sys.reduce((s, x) => s + x[1] * (x[2] || 0), 0)), act: num(sys.reduce((s, x) => s + x[1] * (x[3] || 0), 0)) };
     } else if (P) {
       const h = P.findIndex(row => row && /^items$/i.test(txt(row[0]) || ''));
@@ -92,7 +103,7 @@
       }
       if (!overall && sys.length) overall = { plan: num(sys.reduce((s, x) => s + (x[1] || 0) * (x[2] || 0), 0)), act: num(sys.reduce((s, x) => s + (x[1] || 0) * (x[3] || 0), 0)) };
     }
-    const prog = { rep, file: fileName || null, no, rem, overall, sys, sum, acts, wsum };
+    const prog = { rep, file: fileName || null, no, rem, fin, overall, sys, sum, acts, wsum, wtot };
     const out = { kind, date, rep, prog };
     if (kind === 'pt') out.works = works(XL, wb, date, fileName);
     return out;
@@ -201,7 +212,7 @@
           <div class="muted small">${days.length} days · ${fd(days[0].date)} → ${fd(days[days.length - 1].date)} · progress against the recovery plan · source: ${esc(SRC)}</div></div>
           <div class="seg" id="chView"><button data-v="day" class="${VIEW === 'day' ? 'on' : ''}">Day by day</button><button data-v="cum" class="${VIEW === 'cum' ? 'on' : ''}">Cumulative — all days</button></div></div>
         <div class="ch-days">${VIEW === 'day' ? `<button class="btn ghost" id="chPrev" title="Previous day">◀</button>` : ''}${days.map(d => `<button class="ch-day ${VIEW === 'day' && d.date === sel.date ? 'on' : ''} ${stale(d) ? 'stale' : ''}" data-ch-day="${d.date}" title="${stale(d) ? 'Recovery file not updated — report of ' + fd(d.rep) : ''}"><b>${fdw(d.date)}</b><span>${pc(d.overall && d.overall.act)}${stale(d) ? ' *' : ''}</span></button>`).join('')}${VIEW === 'day' ? `<button class="btn ghost" id="chNext" title="Next day">▶</button>` : ''}</div>
-        ${days.some(stale) ? '<div class="muted small" style="margin-top:6px">* the Recovery file in that day\'s folder is an earlier report (not updated that day)</div>' : ''}
+        ${days.some(stale) ? '<div class="muted small" style="margin-top:6px">* the Recovery file in that day\'s folder carries another report date (not updated for that day)</div>' : ''}
       </div>
       ${VIEW === 'day' ? dayHtml(sel) : cumHtml()}`;
     $$('#chView button').forEach(b => b.onclick = () => { VIEW = b.dataset.v; render(); });
@@ -224,24 +235,24 @@
     const spi = o.plan ? o.act / o.plan : null;
     const prevSys = {}; (p ? p.sys : []).forEach(s => { prevSys[skey(s[0])] = s; });
     const prevAct = {}; (p ? p.acts : []).forEach(a => { if (a[1]) prevAct[a[1] + '|' + a[2]] = a[8]; });
-    const sysRows = d.sys.map(s => { const q = prevSys[skey(s[0])], dv = q ? (s[3] - q[3]) : null; return `<tr><td><b>${esc(s[0])}</b></td><td class="n">${s[4] ? nf(s[4]) : ''}</td><td class="n">${pc(s[1], 1)}</td><td class="n">${pc(s[2], 1)}</td><td class="n">${pc(s[3], 1)}</td><td>${bar(s[3], s[2])}</td><td class="n">${pc(s[1] * s[3], 2)}</td><td class="n ${dcls(dv)}">${q && dv ? pcd(dv, 2) : ''}</td></tr>`; }).join('');
-    const sumRows = d.sum.map(s => `<tr class="${s[2] ? 'ch-grp' : ''}"><td>${s[2] ? `<b>${esc(s[1].replace(/\s*\/\/.*$/, ''))}</b>` : '&nbsp;&nbsp;' + esc(s[1])}</td><td class="n">${pc(s[4], 0)}</td><td class="n">${pc(s[5], 1)}</td><td>${bar(s[5], s[4])}</td><td class="n">${pc(s[3], 1)}</td><td class="n">${nf(s[6])}</td><td class="n">${nf(s[7])}</td><td>${fd(s[8])}</td><td class="${s[9] && s[8] && s[9] > s[8] ? 'neg' : ''}">${fd(s[9])}</td><td class="n">${s[10] === null ? '' : s[10].toFixed(2)}</td></tr>`).join('');
-    const actRows = d.acts.map(a => {
+    const sysRows = d.sys.map(s => { const q = prevSys[skey(s[0])], dv = q ? (s[3] - q[3]) : null; return `<tr class="click" data-ch-x="scope:${esc(s[0])}" title="Click: how this scope's figures are calculated"><td><b>${esc(s[0])}</b></td><td class="n">${s[4] ? nf(s[4]) : ''}</td><td class="n">${pc(s[1], 1)}</td><td class="n">${pc(s[2], 1)}</td><td class="n">${pc(s[3], 1)}</td><td>${bar(s[3], s[2])}</td><td class="n">${pc(s[1] * s[3], 2)}</td><td class="n ${dcls(dv)}">${q && dv ? pcd(dv, 2) : ''}</td></tr>`; }).join('');
+    const sumRows = d.sum.map((s, j) => `<tr class="click ${s[2] ? 'ch-grp' : ''}" data-ch-x="item:${j}" title="Click: how this line is calculated"><td>${s[2] ? `<b>${esc(s[1].replace(/\s*\/\/.*$/, ''))}</b>` : '&nbsp;&nbsp;' + esc(s[1])}</td><td class="n">${pc(s[4], 0)}</td><td class="n">${pc(s[5], 1)}</td><td>${bar(s[5], s[4])}</td><td class="n">${pc(s[3], 1)}</td><td class="n">${nf(s[6])}</td><td class="n">${nf(s[7])}</td><td>${fd(s[8])}</td><td class="${s[9] && s[8] && s[9] > s[8] ? 'neg' : ''}">${fd(s[9])}</td><td class="n">${s[10] === null ? '' : s[10].toFixed(2)}</td></tr>`).join('');
+    const actRows = d.acts.map((a, j) => {
       if (a[0] === 's') return `<tr class="ch-sec click"><td colspan="13"><span class="tg">▾</span> ${esc(a[1])}</td></tr>`;
       const dv = a[1] && prevAct[a[1] + '|' + a[2]] !== undefined && a[8] !== null ? a[8] - prevAct[a[1] + '|' + a[2]] : null;
       if (a[0] === 'g') return `<tr class="ch-g"><td colspan="2"><b>${esc(a[1])}</b></td><td></td><td></td><td class="n">${pc(a[5], 0)}</td><td></td><td></td><td class="n"><b>${pc(a[8], 1)}</b></td><td>${bar(a[8], a[5])}</td><td class="n ${dcls(dv)}">${dv ? pcd(dv, 1) : ''}</td><td></td><td></td><td></td></tr>`;
-      return `<tr><td class="mono">${esc(a[1])}</td><td>${esc(a[2])}</td><td>${fd(a[3])}</td><td>${fd(a[4])}</td><td class="n">${pc(a[5], 0)}</td><td>${fd(a[6])}</td><td>${fd(a[7])}</td><td class="n">${pc(a[8], 1)}</td><td>${bar(a[8], a[5])}</td><td class="n ${dcls(dv)}">${dv ? pcd(dv, 1) : ''}</td><td class="n ${a[9] < 0 ? 'neg' : ''}">${a[9] ?? ''}</td><td class="n ${a[10] !== null && a[10] < 0 ? 'neg' : ''}">${a[10] ?? ''}</td><td>${fd(a[12])}${a[13] ? ` <span class="muted small" title="${esc(a[13])}">ⓘ</span>` : ''}</td></tr>`;
+      return `<tr class="click" data-ch-x="actv:${j}"><td class="mono">${esc(a[1])}</td><td>${esc(a[2])}</td><td>${fd(a[3])}</td><td>${fd(a[4])}</td><td class="n">${pc(a[5], 0)}</td><td>${fd(a[6])}</td><td>${fd(a[7])}</td><td class="n">${pc(a[8], 1)}</td><td>${bar(a[8], a[5])}</td><td class="n ${dcls(dv)}">${dv ? pcd(dv, 1) : ''}</td><td class="n ${a[9] < 0 ? 'neg' : ''}">${a[9] ?? ''}</td><td class="n ${a[10] !== null && a[10] < 0 ? 'neg' : ''}">${a[10] ?? ''}</td><td>${fd(a[12])}${a[13] ? ` <span class="muted small" title="${esc(a[13])}">ⓘ</span>` : ''}</td></tr>`;
     }).join('');
     const work = (rows, isMac) => (d.wnote && !isMac ? `<p class="ch-note ${d.wsrc === 'sheet' ? '' : 'warn'}">${esc(d.wnote)}</p>` : '') + (rows.length ? `<div class="table-wrap"><table class="tbl small"><thead><tr><th class="n">Nos</th><th>${isMac ? 'Equipment' : 'Team'}</th><th>Group</th><th>Activity</th><th>Work description</th><th>Chainage</th><th class="n">Qty</th><th>Unit</th><th>Time</th></tr></thead><tbody>${rows.map(x => `<tr><td class="n">${nf(x[0])}</td><td>${esc(x[1] || '')}</td><td><span class="chip">${esc(x[2] || '')}</span></td><td>${esc(x[3] || '')}</td><td class="desc">${esc(x[4] || '')}</td><td>${esc(x[5] || '')}</td><td class="n">${nf(x[6], 2)}</td><td>${esc(x[7] || '')}</td><td class="muted">${x[8] ? esc(x[8]) + '–' + esc(x[9] || '') : ''}</td></tr>`).join('')}</tbody></table></div>` : '');
     return `
-      ${stale(d) ? `<p class="ch-note warn">The Recovery file in the ${fdw(d.date)} folder is still the report of <b>${fdw(d.rep)}</b> — the progress figures below are as of ${fd(d.rep)}.</p>` : ''}
+      ${stale(d) ? `<p class="ch-note warn">The Recovery file in the ${fdw(d.date)} folder is the report of <b>${fdw(d.rep)}</b> — the progress figures below are as of ${fd(d.rep)}.</p>` : ''}
       <div class="kpis ch-kpis">
-        <div class="kpi"><div class="lbl">Cumulative actual</div><div class="val">${pc(o.act)}</div><div class="muted small">weighted by budget, ${d.sys.length} scopes</div></div>
-        <div class="kpi"><div class="lbl">Planned (recovery plan)</div><div class="val">${pc(o.plan)}</div><div class="muted small">variance <b class="${o.act < o.plan ? 'neg' : 'pos'}">${pcd(o.act - o.plan)}</b></div></div>
-        <div class="kpi"><div class="lbl">Progress vs previous day</div><div class="val ${dcls(inc)}">${inc === null ? '—' : pcd(inc, 2)}</div><div class="muted small">${p ? 'since ' + fdw(p.date) : 'first day'}</div></div>
-        <div class="kpi"><div class="lbl">SPI</div><div class="val ${spi !== null && spi < .85 ? 'neg' : ''}">${spi === null ? '—' : spi.toFixed(2)}</div><div class="muted small">actual ÷ planned</div></div>
-        <div class="kpi"><div class="lbl">Manpower · equipment</div><div class="val">${d.wsrc === null ? '—' : nf(labN) + ' · ' + nf(macN)}</div><div class="muted small">${d.wsrc === null ? 'not entered' : d.lab.length + ' teams · ' + d.mac.length + ' equipment lines'}</div></div>
-        <div class="kpi"><div class="lbl">Days to contract completion</div><div class="val">${d.rem ?? '—'}</div><div class="muted small">as of ${fdw(d.rep || d.date)}</div></div>
+        <div class="kpi click" data-ch-x="act" title="How is this calculated?"><div class="lbl">Cumulative actual <i class="ch-i">ⓘ</i></div><div class="val">${pc(o.act)}</div><div class="muted small">weighted by budget, ${d.sys.length} scopes</div></div>
+        <div class="kpi click" data-ch-x="plan" title="How is this calculated?"><div class="lbl">Planned (recovery plan) <i class="ch-i">ⓘ</i></div><div class="val">${pc(o.plan)}</div><div class="muted small">variance <b class="${o.act < o.plan ? 'neg' : 'pos'}">${pcd(o.act - o.plan)}</b></div></div>
+        <div class="kpi click" data-ch-x="inc" title="How is this calculated?"><div class="lbl">Progress vs previous day <i class="ch-i">ⓘ</i></div><div class="val ${dcls(inc)}">${inc === null ? '—' : pcd(inc, 2)}</div><div class="muted small">${p ? 'since ' + fdw(p.date) : 'first day'}</div></div>
+        <div class="kpi click" data-ch-x="spi" title="How is this calculated?"><div class="lbl">SPI <i class="ch-i">ⓘ</i></div><div class="val ${spi !== null && spi < .85 ? 'neg' : ''}">${spi === null ? '—' : spi.toFixed(2)}</div><div class="muted small">actual ÷ planned</div></div>
+        <div class="kpi click" data-ch-x="res" title="Where do these numbers come from?"><div class="lbl">Manpower · equipment <i class="ch-i">ⓘ</i></div><div class="val">${d.wsrc === null ? '—' : nf(labN) + ' · ' + nf(macN)}</div><div class="muted small">${d.wsrc === null ? 'not entered' : d.lab.length + ' teams · ' + d.mac.length + ' equipment lines'}</div></div>
+        <div class="kpi click" data-ch-x="rem" title="How is this calculated?"><div class="lbl">Days to contract completion <i class="ch-i">ⓘ</i></div><div class="val">${d.rem ?? '—'}</div><div class="muted small">as of ${fdw(d.rep || d.date)}</div></div>
       </div>
       <div class="card ch-dash"><div class="card-h"><h3>Daily Dashboard · ${fdw(d.date)}</h3>
         <div class="ch-dash-bar">${d.deck ? `<div class="seg" id="chSlides"></div><button class="btn ghost" id="chSlPrev" title="Previous slide">◀</button><button class="btn ghost" id="chSlNext" title="Next slide">▶</button><button class="btn ghost" id="chFull" title="Full screen">⛶</button><a class="btn ghost" id="chDl" title="Download the PowerPoint">⬇ .pptx</a>` : ''}</div></div>
@@ -250,7 +261,7 @@
         <div class="card"><div class="card-h"><h3>Planned vs actual up to ${fd(d.date)}</h3></div><div class="chart-box"><canvas id="chCum"></canvas></div></div>
         <div class="card"><div class="card-h"><h3>Progress by scope · ${fd(d.rep || d.date)}</h3><span class="muted small">weight = share of the budgeted cost</span></div>
           <div class="table-wrap"><table class="tbl"><thead><tr><th>Scope</th><th class="n">Budget SAR</th><th class="n">Weight</th><th class="n">Planned</th><th class="n">Actual</th><th style="width:100px"></th><th class="n" title="weight × actual">Earned</th><th class="n">Δ day</th></tr></thead>
-          <tbody>${sysRows}<tr class="tot"><td><b>Total</b></td><td class="n">${nf(d.sys.reduce((s, x) => s + (x[4] || 0), 0))}</td><td class="n">100%</td><td class="n">${pc(o.plan, 1)}</td><td class="n"><b>${pc(o.act)}</b></td><td>${bar(o.act, o.plan)}</td><td class="n"><b>${pc(o.act)}</b></td><td class="n ${dcls(inc)}">${inc ? pcd(inc, 2) : ''}</td></tr></tbody></table></div></div>
+          <tbody>${sysRows}<tr class="tot"><td><b>Total</b></td><td class="n">${nf(d.sys.reduce((s, x) => s + (x[4] || 0), 0))}</td><td class="n">100%</td><td class="n">${pc(o.plan, 1)}</td><td class="n"><b>${pc(o.act)}</b></td><td>${bar(o.act, o.plan)}</td><td class="n"><b>${pc(o.act)}</b></td><td class="n ${dcls(inc)}">${inc ? pcd(inc, 2) : ''}</td></tr></tbody></table></div><p class="muted small" style="margin:8px 2px 0">Click any line to see where its numbers come from.</p></div>
       </div>
       <div class="card"><div class="card-h"><h3>Status by work item · ${fd(d.rep || d.date)}</h3><span class="muted small">Target / current = quantity per day needed / achieved</span></div>
         <div class="table-wrap"><table class="tbl"><thead><tr><th>Item</th><th class="n">Planned</th><th class="n">Actual</th><th style="width:110px"></th><th class="n">Remaining</th><th class="n">Target / day</th><th class="n">Current / day</th><th>Planned finish</th><th>Estimate finish</th><th class="n">SPI</th></tr></thead><tbody>${sumRows}</tbody></table></div></div>
@@ -260,6 +271,122 @@
         <div class="table-wrap"><table class="tbl small"><thead><tr><th>WBS / Activity ID</th><th>Activity</th><th>Planned start</th><th>Planned finish</th><th class="n">Planned</th><th>Actual start</th><th>Actual finish</th><th class="n">Actual</th><th style="width:90px"></th><th class="n" title="Actual % change since the previous day">Δ day</th><th class="n" title="Start variance (days)">S.Var</th><th class="n" title="Finish variance (days)">F.Var</th><th>Estimate finish</th></tr></thead><tbody>${actRows}</tbody></table></div></div>`;
   }
   const bar = (a, p) => a === null || a === undefined ? '' : `<div class="pbar"><div class="t"><i style="width:${Math.min(100, a * 100)}%"></i>${p !== null && p !== undefined ? `<span class="pl" style="left:${Math.min(100, p * 100)}%"></span>` : ''}</div></div>`;
+
+  // ---------------- "where does this number come from?" ----------------
+  const sar = v => v === null || v === undefined ? '—' : Number(v).toLocaleString('en-US', { maximumFractionDigits: 0 });
+  const box = (html) => `<div class="ch-formula">${html}</div>`;
+  const tbl = (head, rows, foot) => `<div class="table-wrap"><table class="tbl small"><thead><tr>${head.map(h => `<th class="${h[1] ? 'n' : ''}">${h[0]}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody>${foot ? `<tfoot>${foot}</tfoot>` : ''}</table></div>`;
+  const src = d => `<p class="muted small ch-src">Source file: <b>${esc(d.file || '—')}</b> · report date ${fd(d.rep || d.date)}${stale(d) ? ` (in the ${fd(d.date)} folder)` : ''}</p>`;
+  const headOf = (d, name) => d.sum.find(x => x[2] && skey(x[0]) === skey(name));
+  const subsOf = (d, grp) => d.sum.filter(x => !x[2] && skey(x[0]) === skey(grp));
+  const FORM = {
+    act: 'Report!I = SUMIFS(Programme!AE, Programme!I, &lt;system&gt;) ÷ SUMIFS(Programme!Q, Programme!I, &lt;system&gt;)',
+    plan: 'Report!H = SUMIFS(Distributed[Daily Units], System = &lt;system&gt;, Date ≤ report date) ÷ SUMIFS(Distributed[Daily Units], System = &lt;system&gt;)',
+    weight: 'Weight%!C = Weight%!B (scope budget = SUM of its Programme!Q rows) ÷ Weight%!I2 (total budget)'
+  };
+  function explain(key, d) {
+    const p = prevOf(d.date), o = d.overall;
+    const W = d.sys, wt = d.wtot || W.reduce((s, x) => s + (x[4] || 0), 0);
+    if (key === 'act' || key === 'plan') {
+      const isA = key === 'act';
+      const rows = W.map(x => { const h = headOf(d, x[0]), c = h && h[12], v = isA ? x[3] : x[2];
+        return `<tr class="click" data-ch-x="scope:${esc(x[0])}"><td><b>${esc(x[0])}</b><div class="muted small">Weight% row ${x[6] || '—'} · Report row ${h ? h[11] : '—'}</div></td><td class="n">${sar(x[4])}</td><td class="n">${pc(x[1], 2)}</td>
+          ${isA ? `<td class="n">${c ? sar(c[1]) : '—'}</td><td class="n">${c ? sar(c[0]) : '—'}</td>` : `<td class="n">${c ? nf(c[2], 1) : '—'}</td><td class="n">${c ? nf(c[3], 1) : '—'}</td>`}
+          <td class="n"><b>${pc(v, 2)}</b></td><td class="n">${pc(x[1] * v, 3)}</td></tr>`; });
+      const foot = `<tr class="tot"><td><b>Total</b></td><td class="n">${sar(wt)}</td><td class="n">100%</td><td></td><td></td><td></td><td class="n"><b>${pc(isA ? o.act : o.plan, 2)}</b></td></tr>`;
+      return { title: isA ? `Cumulative actual ${pc(o.act)} — how it is calculated` : `Planned ${pc(o.plan)} (recovery plan) — how it is calculated`, sub: `${fdw(d.date)} · Ch 0+000 → 3+500`,
+        body: box(`<b>${isA ? 'Actual' : 'Planned'} = Σ ( Weight × ${isA ? 'Actual' : 'Planned'} % ) over the ${W.length} scopes</b><br>
+            Weight = scope budget ÷ total budget (${sar(wt)} SAR) — <code>${FORM.weight}</code><br>
+            ${isA ? `Actual % of a scope = <b>earned ÷ budget</b> of all its Programme activities — <code>${FORM.act}</code><br>(Programme!AE = the sum of the daily quantities × rates entered for each activity; Programme!Q = the activity's budget)`
+                  : `Planned % of a scope = <b>units planned up to the report date ÷ all its units</b> in the recovery programme — <code>${FORM.plan}</code><br>(the Distributed sheet spreads every activity's units day by day between its recovery start and finish)`}`) +
+          tbl([['Scope'], ['Budget SAR', 1], ['Weight', 1], ...(isA ? [['Earned SAR', 1], ['Budget in Programme', 1]] : [['Units to date', 1], ['Total units', 1]]), [isA ? 'Actual %' : 'Planned %', 1], ['Weight × %', 1]], rows, foot) +
+          (isA && d.wsum ? `<p class="muted small">Note: the Weight% sheet also has its own typed "Actual" column (total ${pc(d.wsum.act)}); it is not updated every day, so the dashboard uses the Report sheet lines above, which are formulas.</p>` : '') +
+          `<p class="muted small">Click a scope for its work items.</p>` + src(d) };
+    }
+    if (key === 'spi') {
+      const rows = W.map(x => { const v = x[2] ? x[3] / x[2] : null; return `<tr class="click" data-ch-x="scope:${esc(x[0])}"><td>${esc(x[0])}</td><td class="n">${pc(x[3], 1)}</td><td class="n">${pc(x[2], 1)}</td><td class="n ${v !== null && v < .85 ? 'neg' : v !== null && v < 1 ? '' : 'pos'}"><b>${v === null ? '—' : v.toFixed(2)}</b></td></tr>`; });
+      return { title: `SPI ${o.plan ? (o.act / o.plan).toFixed(2) : '—'} — how it is calculated`, sub: fdw(d.date),
+        body: box(`<b>SPI = Actual ÷ Planned = ${pc(o.act)} ÷ ${pc(o.plan)} = ${o.plan ? (o.act / o.plan).toFixed(3) : '—'}</b><br>Same as the Report sheet column O ( = I ÷ H ). ≥ 1.00 on time · 0.85 – 0.99 delayed · &lt; 0.85 severely delayed.`) +
+          tbl([['Scope'], ['Actual', 1], ['Planned', 1], ['SPI', 1]], rows) + src(d) };
+    }
+    if (key === 'inc') {
+      if (!p) return { title: 'Progress vs previous day', body: '<p>This is the first day loaded — nothing to compare with.</p>' };
+      const ps = {}; p.sys.forEach(x => { ps[skey(x[0])] = x; });
+      const rows = W.map(x => { const q = ps[skey(x[0])], dv = q ? x[3] - q[3] : null; return `<tr><td>${esc(x[0])}</td><td class="n">${pc(x[1], 2)}</td><td class="n">${q ? pc(q[3], 2) : '—'}</td><td class="n">${pc(x[3], 2)}</td><td class="n ${dcls(dv)}">${dv ? pcd(dv, 2) : ''}</td><td class="n ${dcls(dv)}">${dv ? pcd(dv * x[1], 3) : ''}</td></tr>`; });
+      const same = (p.rep || p.date) === (d.rep || d.date);
+      return { title: `Progress vs previous day ${pcd(o.act - p.overall.act)}`, sub: `${fdw(p.date)} → ${fdw(d.date)}`,
+        body: box(`<b>Change = Actual(${fd(d.date)}) − Actual(${fd(p.date)}) = ${pc(o.act)} − ${pc(p.overall.act)} = ${pcd(o.act - p.overall.act, 3)}</b><br>Each scope adds weight × (its change).`) +
+          (same ? `<p class="ch-note warn">Both folders hold the same Recovery report (${fd(d.rep || d.date)}), so the change is zero.</p>` : '') +
+          tbl([['Scope'], ['Weight', 1], [fd(p.date), 1], [fd(d.date), 1], ['Change', 1], ['Weight × change', 1]], rows) + src(d) };
+    }
+    if (key === 'res') {
+      const grp = (rows) => { const g = {}; rows.forEach(x => { const k = x[3] || x[1] || '—'; (g[k] = g[k] || [0, 0]); g[k][0] += x[0] || 0; g[k][1]++; }); return Object.entries(g).sort((a, b) => b[1][0] - a[1][0]).map(([k, v]) => `<tr><td>${esc(k)}</td><td class="n">${v[1]}</td><td class="n"><b>${nf(v[0])}</b></td></tr>`); };
+      const lab = d.lab.reduce((s, x) => s + (x[0] || 0), 0), mac = d.mac.reduce((s, x) => s + (x[0] || 0), 0);
+      const where = d.wsrc === 'log' ? `sheet <b>Production Tracking Log</b>, the rows dated ${fd(d.date)} (column D "Nos of Labor" for teams, column T "Nos of Equipment" for equipment)` : d.wsrc ? 'the daily sheet <b>Production Tracking</b> (column C "Nos")' : 'nothing — no works were entered for this day';
+      return { title: `Manpower ${nf(lab)} · equipment ${nf(mac)}`, sub: fdw(d.date),
+        body: box(`<b>Manpower = Σ "Nos of Labor" of the ${d.lab.length} team lines = ${nf(lab)}</b><br><b>Equipment = Σ "Nos of Equipment" of the ${d.mac.length} equipment lines = ${nf(mac)}</b><br>Taken from ${where}.`) + (d.wnote ? `<p class="ch-note warn">${esc(d.wnote)}</p>` : '') +
+          `<h4 class="dsec">Labour by activity</h4>` + tbl([['Activity'], ['Lines', 1], ['Labour', 1]], grp(d.lab)) + `<h4 class="dsec">Equipment by activity</h4>` + tbl([['Activity'], ['Lines', 1], ['Units', 1]], grp(d.mac)) +
+          `<p class="muted small ch-src">Source file: <b>${esc(d.wfile || '—')}</b></p>` };
+    }
+    if (key === 'rem') return { title: `Days to contract completion: ${d.rem ?? '—'}`, sub: fdw(d.date),
+      body: box(`<b>Remaining days = Construction completion date − Report date = ${fd(d.fin)} − ${fd(d.rep || d.date)} = ${d.rem ?? '—'} days</b><br>Report sheet cell F9 = F8 − O8 (contract completion 14 Oct 2028).`) + src(d) };
+    if (key.startsWith('scope:')) {
+      const n = key.slice(6), x = W.find(y => skey(y[0]) === skey(n)) || [n], h = headOf(d, n);
+      if (!h) return { title: n, body: '<p>No Report line for this scope.</p>' };
+      const c = h[12] || [];
+      const subs = subsOf(d, h[0]).map(r => { const k = r[12] || []; return `<tr><td>${esc(r[1])}<div class="muted small">Report row ${r[11]} · ${k[4] || 0} activities</div></td><td class="n">${sar(k[0])}</td><td class="n">${sar(k[1])}</td><td class="n"><b>${pc(r[5], 1)}</b></td><td class="n">${nf(k[2], 1)} / ${nf(k[3], 1)}</td><td class="n"><b>${pc(r[4], 1)}</b></td><td class="n">${r[10] === null ? (r[4] ? (r[5] / r[4]).toFixed(2) : '—') : r[10].toFixed(2)}</td></tr>`; });
+      return { title: `${esc(x[0])} — actual ${pc(x[3], 2)} · planned ${pc(x[2], 2)}`, sub: `${fdw(d.date)} · Report row ${h[11]} (${esc(h[1])})`,
+        body: box(`<b>Weight</b> = ${sar(x[4])} ÷ ${sar(wt)} = <b>${pc(x[1], 3)}</b> <span class="muted">(Weight% row ${x[6] || '—'})</span><br>
+            <b>Actual</b> = earned ÷ budget = ${sar(c[1])} ÷ ${sar(c[0])} = <b>${pc(x[3], 2)}</b> <span class="muted">(${c[4] || 0} Programme activities of "${esc(h[0])}")</span><br>
+            <b>Planned</b> = units to ${fd(d.rep || d.date)} ÷ all units = ${nf(c[2], 1)} ÷ ${nf(c[3], 1)} = <b>${pc(x[2], 2)}</b> <span class="muted">(Distributed sheet)</span><br>
+            <b>Contribution to the overall</b> = ${pc(x[1], 3)} × ${pc(x[3], 2)} = <b>${pc(x[1] * x[3], 3)}</b> actual · ${pc(x[1] * x[2], 3)} planned<br>
+            <b>SPI</b> = ${pc(x[3], 1)} ÷ ${pc(x[2], 1)} = ${x[2] ? (x[3] / x[2]).toFixed(2) : '—'}`) +
+          (x[7] !== undefined && x[7] !== null && Math.abs((x[8] ?? 0) - x[3]) > 0.0005 ? `<p class="muted small">The Weight% sheet's typed columns say planned ${pc(x[7], 1)} / actual ${pc(x[8], 1)} — not used (not updated daily).</p>` : '') +
+          `<h4 class="dsec">Work items of ${esc(h[0])}</h4>` + tbl([['Item'], ['Budget SAR', 1], ['Earned SAR', 1], ['Actual', 1], ['Units to date / total', 1], ['Planned', 1], ['SPI', 1]], subs) + src(d) };
+    }
+    if (key.startsWith('item:')) {
+      const r = d.sum[+key.slice(5)]; if (!r) return { title: '—', body: '' };
+      const k = r[12] || [], nm = r[2] ? r[1].replace(/\s*\/\/.*$/, '') : `${r[0]} · ${r[1]}`;
+      return { title: `${esc(nm)}`, sub: `${fdw(d.date)} · Report row ${r[11]}`,
+        body: box(`<b>Planned ${pc(r[4], 2)}</b> = units planned to ${fd(d.rep || d.date)} ÷ all units = ${nf(k[2], 1)} ÷ ${nf(k[3], 1)} <span class="muted">(Report!H — Distributed sheet, ${r[2] ? 'System' : 'System + Subsystem'} "${esc(r[2] ? r[0] : r[0] + ' / ' + r[1])}")</span><br>
+            <b>Actual ${pc(r[5], 2)}</b> = earned ÷ budget = ${sar(k[1])} ÷ ${sar(k[0])} SAR <span class="muted">(Report!I — Programme columns AE ÷ Q, ${k[4] || 0} activities)</span><br>
+            <b>Remaining ${pc(r[3], 1)}</b> = Planned − Actual <span class="muted">(Report!G = H − I)</span><br>
+            ${r[6] !== null ? `<b>Target / day ${nf(r[6])}</b> = all units ÷ (latest planned finish − earliest planned start + 1) <span class="muted">(Report!K)</span><br>` : ''}
+            ${r[7] !== null ? `<b>Current / day ${nf(r[7])}</b> = units achieved ÷ (days from the first actual start to ${r[5] >= 1 ? 'the last actual finish' : 'the report date'} + 1) <span class="muted">(Report!L)</span><br>` : ''}
+            <b>Planned finish ${fd(r[8])}</b> = latest planned finish of its activities <span class="muted">(Report!M)</span>${r[9] ? ` · <b>Estimate finish ${fd(r[9])}</b> <span class="muted">(Report!N)</span>` : ''}<br>
+            <b>SPI</b> = Actual ÷ Planned = ${r[4] ? (r[5] / r[4]).toFixed(2) : '—'} <span class="muted">(Report!O)</span>`) + src(d) };
+    }
+    if (key.startsWith('actv:')) {
+      const a = d.acts[+key.slice(5)]; if (!a) return { title: '—', body: '' };
+      return { title: `${esc(a[1])} — ${esc(a[2])}`, sub: fdw(d.date),
+        body: box(`<b>Planned ${pc(a[5], 1)}</b> = this activity's units planned up to ${fd(d.rep || d.date)} ÷ its total units in the Distributed sheet (recovery programme, ${fd(a[3])} → ${fd(a[4])})<br>
+            <b>Actual ${pc(a[8], 1)}</b> = Programme column AA = sum of the daily quantities entered ÷ the activity's units<br>
+            <b>S.Var ${a[9] ?? '—'}</b> = planned start − actual start (or − report date if not started and late)<br>
+            <b>F.Var ${a[10] ?? '—'}</b> = planned finish − actual finish (or − report date if not finished and late) — negative = days late`) + src(d) };
+    }
+    // cumulative view
+    const R = reports(), first = R[0], last = R[R.length - 1];
+    if (key === 'c-act') return explain('act', last);
+    if (key === 'c-gain' || key === 'c-rate') {
+      const rows = R.map((x, i) => `<tr class="click" data-ch-open="${x.date}"><td>${fd(x.rep || x.date)}</td><td class="n">${pc(x.overall.plan, 2)}</td><td class="n"><b>${pc(x.overall.act, 2)}</b></td><td class="n ${dcls(i ? x.overall.act - R[i - 1].overall.act : 0)}">${i ? pcd(x.overall.act - R[i - 1].overall.act, 2) : ''}</td><td class="n">${i ? pcd(x.overall.plan - R[i - 1].overall.plan, 2) : ''}</td></tr>`);
+      const span = Math.max(1, Math.round((Date.parse(last.rep || last.date) - Date.parse(first.rep || first.date)) / DAY)), gain = last.overall.act - first.overall.act, rate = gain / span;
+      return { title: key === 'c-rate' ? 'Time to 100% at the current rate' : 'Gained in the period', sub: `${fd(first.rep || first.date)} → ${fd(last.rep || last.date)} · ${R.length} distinct Recovery reports`,
+        body: box(`<b>Gained = ${pc(last.overall.act)} − ${pc(first.overall.act)} = ${pcd(gain)}</b> · planned moved ${pc(first.overall.plan, 1)} → ${pc(last.overall.plan, 1)} (${pcd(last.overall.plan - first.overall.plan)})<br>
+            <b>Rate = ${pcd(gain)} ÷ ${span} calendar days = ${pcd(rate, 3)} per day</b><br>
+            <b>Days to 100% = remaining ${pc(1 - last.overall.act)} ÷ rate = ${rate > 0 ? nf((1 - last.overall.act) / rate) : '—'} days</b><br>Days whose folder repeats an earlier report are counted once.`) +
+          tbl([['Report date'], ['Planned', 1], ['Actual', 1], ['Actual Δ', 1], ['Planned Δ', 1]], rows) };
+    }
+    return null;
+  }
+  document.addEventListener('click', e => {
+    const host = $('#chBody'), md = e.target.closest('.modal');
+    const t = e.target.closest('[data-ch-x],[data-ch-open]');
+    if (!t || !D || (!host || !host.contains(t)) && !md) return;
+    if (t.dataset.chOpen) { SEL = t.dataset.chOpen; VIEW = 'day'; if (A.Details.close) A.Details.close(); else { const c = document.querySelector('#mClose'); c && c.click(); } render(); return; }
+    const d = D.days.find(x => x.date === SEL) || D.days[D.days.length - 1];
+    const v = explain(t.dataset.chX, d);
+    if (v) { e.stopPropagation(); A.Details.open(() => v); }
+  });
 
   // ---------------- Daily Dashboard (PowerPoint rendered as slides) ----------------
   let LIB = null;
@@ -318,10 +445,10 @@
     const aggRows = Object.values(agg).sort((a, b) => b.days.size - a.days.size || b.q - a.q).map(g => `<tr><td>${esc(g.act)}</td><td class="n">${nf(g.q, 1)}</td><td>${esc(g.unit)}</td><td class="n">${g.days.size}</td><td class="n">${nf(g.men)}</td></tr>`).join('');
     return `
       <div class="kpis ch-kpis">
-        <div class="kpi"><div class="lbl">Cumulative actual · ${fd(last.rep || last.date)}</div><div class="val">${pc(last.overall.act)}</div><div class="muted small">planned ${pc(last.overall.plan, 1)} · SPI ${last.overall.plan ? (last.overall.act / last.overall.plan).toFixed(2) : '—'}</div></div>
-        <div class="kpi"><div class="lbl">Gained in the period</div><div class="val ${dcls(gain)}">${pcd(gain)}</div><div class="muted small">${fd(first.rep || first.date)} (${pc(first.overall.act)}) → ${fd(last.rep || last.date)}</div></div>
-        <div class="kpi"><div class="lbl">Planned in the same period</div><div class="val">${pcd(last.overall.plan - first.overall.plan)}</div><div class="muted small">recovery plan ${pc(first.overall.plan, 1)} → ${pc(last.overall.plan, 1)}</div></div>
-        <div class="kpi"><div class="lbl">At this rate, 100% in</div><div class="val">${rate > 0 ? nf(need / rate) + ' d' : '—'}</div><div class="muted small">${R.length} distinct reports · ${pcd(rate, 3)} / day</div></div>
+        <div class="kpi click" data-ch-x="c-act"><div class="lbl">Cumulative actual · ${fd(last.rep || last.date)} <i class="ch-i">ⓘ</i></div><div class="val">${pc(last.overall.act)}</div><div class="muted small">planned ${pc(last.overall.plan, 1)} · SPI ${last.overall.plan ? (last.overall.act / last.overall.plan).toFixed(2) : '—'}</div></div>
+        <div class="kpi click" data-ch-x="c-gain"><div class="lbl">Gained in the period <i class="ch-i">ⓘ</i></div><div class="val ${dcls(gain)}">${pcd(gain)}</div><div class="muted small">${fd(first.rep || first.date)} (${pc(first.overall.act)}) → ${fd(last.rep || last.date)}</div></div>
+        <div class="kpi click" data-ch-x="c-gain"><div class="lbl">Planned in the same period <i class="ch-i">ⓘ</i></div><div class="val">${pcd(last.overall.plan - first.overall.plan)}</div><div class="muted small">recovery plan ${pc(first.overall.plan, 1)} → ${pc(last.overall.plan, 1)}</div></div>
+        <div class="kpi click" data-ch-x="c-rate"><div class="lbl">At this rate, 100% in <i class="ch-i">ⓘ</i></div><div class="val">${rate > 0 ? nf(need / rate) + ' d' : '—'}</div><div class="muted small">${R.length} distinct reports · ${pcd(rate, 3)} / day</div></div>
       </div>
       <div class="card"><div class="card-h"><h3>Cumulative progress — planned (recovery) vs actual</h3><button class="btn ghost" id="chXlsx">⬇ Excel (all days)</button></div><div class="chart-box tall"><canvas id="chCum"></canvas></div></div>
       <div class="grid g-1-1">
