@@ -1,7 +1,7 @@
 {
  "v": 1,
- "rev": 1796019454379,
- "updated": "2026-11-30T06:17:34.379Z",
+ "rev": 1796019536511,
+ "updated": "2026-11-30T06:18:56.511Z",
  "weeks": [
   {
    "date": "2026-11-29",
@@ -769,6 +769,84 @@
      "h": 738,
      "cap": "",
      "name": "6.jpeg"
+    }
+   ]
+  },
+  {
+   "date": "2026-11-26",
+   "key": "J1",
+   "photos": [
+    {
+     "file": "data/junctions/daily/2026-11-26/J1/01.jpg",
+     "thumb": "data/junctions/daily/2026-11-26/J1/01_t.jpg",
+     "size": 283050,
+     "w": 1600,
+     "h": 737,
+     "cap": "",
+     "name": "1.jpeg"
+    },
+    {
+     "file": "data/junctions/daily/2026-11-26/J1/02.jpg",
+     "thumb": "data/junctions/daily/2026-11-26/J1/02_t.jpg",
+     "size": 240365,
+     "w": 1600,
+     "h": 738,
+     "cap": "",
+     "name": "2.jpeg"
+    },
+    {
+     "file": "data/junctions/daily/2026-11-26/J1/03.jpg",
+     "thumb": "data/junctions/daily/2026-11-26/J1/03_t.jpg",
+     "size": 284518,
+     "w": 1600,
+     "h": 738,
+     "cap": "",
+     "name": "3.jpeg"
+    },
+    {
+     "file": "data/junctions/daily/2026-11-26/J1/04.jpg",
+     "thumb": "data/junctions/daily/2026-11-26/J1/04_t.jpg",
+     "size": 254699,
+     "w": 1600,
+     "h": 738,
+     "cap": "",
+     "name": "4.jpeg"
+    },
+    {
+     "file": "data/junctions/daily/2026-11-26/J1/05.jpg",
+     "thumb": "data/junctions/daily/2026-11-26/J1/05_t.jpg",
+     "size": 230980,
+     "w": 1600,
+     "h": 738,
+     "cap": "",
+     "name": "5.jpeg"
+    },
+    {
+     "file": "data/junctions/daily/2026-11-26/J1/06.jpg",
+     "thumb": "data/junctions/daily/2026-11-26/J1/06_t.jpg",
+     "size": 263211,
+     "w": 1600,
+     "h": 737,
+     "cap": "",
+     "name": "6.jpeg"
+    },
+    {
+     "file": "data/junctions/daily/2026-11-26/J1/07.jpg",
+     "thumb": "data/junctions/daily/2026-11-26/J1/07_t.jpg",
+     "size": 295343,
+     "w": 1600,
+     "h": 738,
+     "cap": "",
+     "name": "7.jpeg"
+    },
+    {
+     "file": "data/junctions/daily/2026-11-26/J1/08.jpg",
+     "thumb": "data/junctions/daily/2026-11-26/J1/08_t.jpg",
+     "size": 323384,
+     "w": 1600,
+     "h": 737,
+     "cap": "",
+     "name": "8.jpeg"
     }
    ]
   },
