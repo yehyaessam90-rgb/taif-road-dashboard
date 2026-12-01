@@ -829,7 +829,7 @@ html.only-j .side, html.only-j .side-back, html.only-j .tabs, html.only-j #pubBa
 html.only-j .topbar .pill, html.only-j #dataDatePill, html.only-j #sourcePill, html.only-j .foot #footTxt,
 html.only-j [data-wbs-filter], html.only-j .jm-del, html.only-j [data-jm-pdel], html.only-j [data-jm-pmove], html.only-j [data-jm-delw] { display: none !important; }
 html.only-j .layout { display: block; }
-html.only-j .topbar h1::after { content: ' · Junctions'; font-weight: 600; opacity: .85; }
+html.only-j .topbar h1::after { content: var(--only-label, ' · Junctions'); font-weight: 600; opacity: .85; }
 html.only-j .cut-chip { pointer-events: none; }
 html.only-j #cutBox { display: none !important; }
 html.only-j .cut-pen { display: none; }

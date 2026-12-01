@@ -927,7 +927,7 @@
   // ---------- tabs / fullscreen / theme ----------
   const ADMIN_HASH = 'bb132136cba17058787561571dffaa8bfe3d15bac2e1d651b5f0fb7f76dfd34b';
   const isAdmin = () => document.documentElement.classList.contains('admin');
-  const ONLY = document.documentElement.classList.contains('only-j') ? 'junctions' : null;
+  const ONLY = document.documentElement.classList.contains('only-j') ? (document.documentElement.dataset.only || 'junctions') : null;
   async function checkAdminLink() {
     if (ONLY) { document.documentElement.classList.remove('admin'); return; }
     const q = new URLSearchParams(location.search).get('admin');

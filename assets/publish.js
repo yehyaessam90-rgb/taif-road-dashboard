@@ -182,7 +182,7 @@
       const r = await fetch('data/version.json', { cache: 'no-store' });
       if (!r.ok) return;
       let v = (await r.json()).rev;
-      if (ONLYJ) { try { const j = await fetch('data/junctions/index.json', { cache: 'no-store' }); if (j.ok) v += '|' + (await j.json()).rev; } catch (e) { } }
+      if (ONLYJ && document.documentElement.dataset.only === 'junctions') { try { const j = await fetch('data/junctions/index.json', { cache: 'no-store' }); if (j.ok) v += '|' + (await j.json()).rev; } catch (e) { } }
       if (ONLYJ && SEEN !== null && v !== SEEN) { location.reload(); return; }
       if (SEEN === null) { SEEN = v; return; }
       if (v !== SEEN && !isAdmin() && !$('#newData')) {

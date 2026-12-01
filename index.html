@@ -30,12 +30,13 @@
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Cairo:wght@400;600;700&display=swap" rel="stylesheet">
 <script>
   /* admin mode: the Import tab is shown only after opening the site once with ?admin=<key> */
-  /* ?view=junctions: a shareable read-only link that shows only the Junctions page */
-  try { if (/(^|[?&])view=junctions(&|$)/i.test(location.search)) { document.documentElement.classList.add('only-j'); document.title = 'Taif Road Sec-C — Junctions'; } } catch (e) { }
+  /* ?view=junctions | ?view=chainage — shareable read-only links that show one page only */
+  try { var V = { junctions: ['junctions', 'Junctions'], chainage: ['ch035', 'Chainage 0.00 – 3.50'], ch035: ['ch035', 'Chainage 0.00 – 3.50'] }[(new URLSearchParams(location.search).get('view') || '').toLowerCase()];
+    if (V) { var R = document.documentElement; R.classList.add('only-j'); R.dataset.only = V[0]; R.style.setProperty('--only-label', JSON.stringify(' · ' + V[1])); document.title = 'Taif Road Sec-C — ' + V[1]; } } catch (e) { }
   try { if (!document.documentElement.classList.contains('only-j') && localStorage.getItem('trd_admin') === 'bb132136cba17058787561571dffaa8bfe3d15bac2e1d651b5f0fb7f76dfd34b') document.documentElement.classList.add('admin'); } catch (e) { }
 </script>
 <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="assets/styles.css?v=202612011000">
+<link rel="stylesheet" href="assets/styles.css?v=202612011500">
 <script>
   window.addEventListener('error', function (e) {
     var b = document.getElementById('jsErr');
@@ -43,8 +44,8 @@
     b.innerHTML = '⚠ The page did not load completely (' + (e.message || 'script error') + '). Press <b>Ctrl + F5</b> to reload the latest version.';
   });
 </script>
-<script src="assets/vendor/chart.umd.min.js?v=202612011000"></script>
-<script src="assets/vendor/xlsx.full.min.js?v=202612011000"></script>
+<script src="assets/vendor/chart.umd.min.js?v=202612011500"></script>
+<script src="assets/vendor/xlsx.full.min.js?v=202612011500"></script>
 </head>
 <body>
 <header class="topbar">
@@ -423,20 +424,20 @@
 </div>
 
 <div id="tooltipHost"></div>
-<script src="data/default-data.js?v=202612011000"></script>
-<script src="assets/xer.js?v=202612011000"></script>
-<script src="assets/app.js?v=202612011000"></script>
-<script src="assets/schedule.js?v=202612011000"></script>
-<script src="assets/weekly.js?v=202612011000"></script>
-<script src="assets/logic.js?v=202612011000"></script>
-<script src="assets/outlook.js?v=202612011000"></script>
-<script src="assets/revise.js?v=202612011000"></script>
-<script src="assets/events.js?v=202612011000"></script>
-<script src="assets/jmedia.js?v=202612011000"></script>
-<script src="assets/publish.js?v=202612011000"></script>
-<script src="assets/explorer.js?v=202612011000"></script>
-<script src="assets/sop.js?v=202612011000"></script>
-<script src="assets/ch035.js?v=202612011000"></script>
-<script src="assets/print.js?v=202612011000"></script>
+<script src="data/default-data.js?v=202612011500"></script>
+<script src="assets/xer.js?v=202612011500"></script>
+<script src="assets/app.js?v=202612011500"></script>
+<script src="assets/schedule.js?v=202612011500"></script>
+<script src="assets/weekly.js?v=202612011500"></script>
+<script src="assets/logic.js?v=202612011500"></script>
+<script src="assets/outlook.js?v=202612011500"></script>
+<script src="assets/revise.js?v=202612011500"></script>
+<script src="assets/events.js?v=202612011500"></script>
+<script src="assets/jmedia.js?v=202612011500"></script>
+<script src="assets/publish.js?v=202612011500"></script>
+<script src="assets/explorer.js?v=202612011500"></script>
+<script src="assets/sop.js?v=202612011500"></script>
+<script src="assets/ch035.js?v=202612011500"></script>
+<script src="assets/print.js?v=202612011500"></script>
 </body>
 </html>

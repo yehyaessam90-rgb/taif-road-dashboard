@@ -1,5 +1,5 @@
 /* Cloudflare Pages Function — runs on Cloudflare before the page is sent.
-   - /?view=junctions          → open to everyone (read-only Junctions page)
+   - /?view=junctions, /?view=chainage → open to everyone (read-only single page)
    - the full dashboard         → needs the site password (or the owner's admin link)
    Only SHA-256 hashes are kept here; the password itself is never in the code. The browser keeps
    the accepted password / admin key in an HttpOnly cookie, so it is asked once per device. */
@@ -38,7 +38,7 @@ a{color:var(--brand);font-weight:600}.f{margin-top:18px;padding-top:14px;border-
 <input type="hidden" name="next" value="${esc(next)}">
 ${wrong ? '<div class="e">Wrong password — كلمة السر غير صحيحة</div>' : ''}
 <button type="submit">Open the dashboard</button>
-<div class="f">Only need the junctions? <a href="/?view=junctions">Open the Junctions page →</a></div>
+<div class="f">Open without a password: <a href="/?view=junctions">Junctions</a> · <a href="/?view=chainage">Chainage 0.00 – 3.50</a></div>
 </form></body></html>`;
   return new Response(html, { status: wrong ? 403 : 401, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex' } });
 }
@@ -59,7 +59,7 @@ export async function onRequest(ctx) {
 
   // only the dashboard page itself is guarded (see _routes.json)
   if (p !== '/' && p !== '/index.html' && p !== '/index') return next();
-  if ((url.searchParams.get('view') || '').toLowerCase() === 'junctions') {
+  if (['junctions', 'chainage', 'ch035'].includes((url.searchParams.get('view') || '').toLowerCase())) {
     const r = await next(); const h = new Headers(r.headers); h.set('Cache-Control', 'no-store');
     return new Response(r.body, { status: r.status, headers: h });
   }
