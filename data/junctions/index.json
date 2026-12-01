@@ -1,7 +1,7 @@
 {
  "v": 1,
- "rev": 1796108392896,
- "updated": "2026-12-01T06:59:52.896Z",
+ "rev": 1796108482768,
+ "updated": "2026-12-01T07:01:22.768Z",
  "weeks": [
   {
    "date": "2026-12-01",
@@ -402,6 +402,66 @@
   }
  ],
  "daily": [
+  {
+   "date": "2026-12-01",
+   "key": "J7",
+   "photos": [
+    {
+     "file": "data/junctions/daily/2026-12-01/J7/01.jpg",
+     "thumb": "data/junctions/daily/2026-12-01/J7/01_t.jpg",
+     "size": 295255,
+     "w": 1600,
+     "h": 738,
+     "cap": "",
+     "name": "1.jpeg"
+    },
+    {
+     "file": "data/junctions/daily/2026-12-01/J7/02.jpg",
+     "thumb": "data/junctions/daily/2026-12-01/J7/02_t.jpg",
+     "size": 302771,
+     "w": 1600,
+     "h": 738,
+     "cap": "",
+     "name": "2.jpeg"
+    },
+    {
+     "file": "data/junctions/daily/2026-12-01/J7/03.jpg",
+     "thumb": "data/junctions/daily/2026-12-01/J7/03_t.jpg",
+     "size": 289404,
+     "w": 1600,
+     "h": 738,
+     "cap": "",
+     "name": "3.jpeg"
+    },
+    {
+     "file": "data/junctions/daily/2026-12-01/J7/04.jpg",
+     "thumb": "data/junctions/daily/2026-12-01/J7/04_t.jpg",
+     "size": 298477,
+     "w": 1600,
+     "h": 737,
+     "cap": "",
+     "name": "4.jpeg"
+    },
+    {
+     "file": "data/junctions/daily/2026-12-01/J7/05.jpg",
+     "thumb": "data/junctions/daily/2026-12-01/J7/05_t.jpg",
+     "size": 303041,
+     "w": 1600,
+     "h": 737,
+     "cap": "",
+     "name": "5.jpeg"
+    },
+    {
+     "file": "data/junctions/daily/2026-12-01/J7/06.jpg",
+     "thumb": "data/junctions/daily/2026-12-01/J7/06_t.jpg",
+     "size": 346170,
+     "w": 1600,
+     "h": 738,
+     "cap": "",
+     "name": "6.jpeg"
+    }
+   ]
+  },
   {
    "date": "2026-11-30",
    "key": "J7",
