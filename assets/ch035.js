@@ -189,19 +189,38 @@
   const kvDel = k => idb('readwrite', s => s.delete(k));
   const kvKeys = () => idb('readonly', s => s.getAllKeys()).catch(() => []);
 
+  // every day has the arrays the page reads (older saved copies may miss some)
+  const norm = X => { if (!X || !Array.isArray(X.days)) return null; X.days = X.days.filter(d => d && d.date && d.overall); X.days.forEach(d => { ['sys', 'sum', 'acts', 'lab', 'mac'].forEach(k => { if (!Array.isArray(d[k])) d[k] = []; }); if (d.wsrc === undefined) d.wsrc = null; }); return X; };
   async function load() {
-    const local = await kvGet('data');
-    if (local) { D = local; SRC = 'local import (not published yet)'; }
-    else {
-      try { const r = await fetch('data/ch035.json', { cache: 'no-store' }); if (r.ok) { D = await r.json(); SRC = 'published'; } } catch (e) { }
-    }
+    let pub = null, local = await kvGet('data');
+    try { const r = await fetch('data/ch035.json', { cache: 'no-store' }); if (r.ok) pub = norm(await r.json()); } catch (e) { }
+    // a copy saved in this browser by an earlier version of the page is dropped; a current one only
+    // replaces the published days it is newer on, and adds the days the site does not have yet
+    if (local && local.v !== 2) { await kvDel('data'); local = null; }
+    local = norm(local);
+    if (local && pub) {
+      const newer = (local.updated || '') >= (pub.updated || '');
+      const byDate = {}; pub.days.forEach(d => { byDate[d.date] = d; });
+      let extra = 0; local.days.forEach(d => { if (!byDate[d.date]) { byDate[d.date] = d; extra++; } else if (newer) byDate[d.date] = d; });
+      if (!extra && !newer) { await kvDel('data'); D = pub; SRC = 'published'; }
+      else { D = Object.assign({}, pub, { days: Object.values(byDate).sort((a, b) => a.date.localeCompare(b.date)), updated: local.updated }); SRC = 'published + local import (not published yet)'; }
+    } else if (local) { D = local; SRC = 'local import (not published yet)'; }
+    else { D = pub; SRC = pub ? 'published' : ''; }
     LOADED = true;
     if (D && D.days.length && (!SEL || !D.days.some(d => d.date === SEL))) SEL = D.days[D.days.length - 1].date;
-    render(); renderImport();
+    renderImport(); render();
   }
   const prevOf = date => { const i = D.days.findIndex(d => d.date === date); return i > 0 ? D.days[i - 1] : null; };
 
   function render() {
+    try { render0(); } catch (e) {
+      console.error(e);
+      const host = $('#chBody'); if (!host) return;
+      host.innerHTML = `<div class="card empty"><h3>This page could not be drawn</h3><p class="muted">${esc(e.message)}</p>${SRC.includes('local') ? '<p><button class="btn" id="chFix">Clear the data saved in this browser and reload</button></p>' : ''}</div>`;
+      if ($('#chFix')) $('#chFix').onclick = async () => { await kvDel('data'); location.reload(); };
+    }
+  }
+  function render0() {
     const host = $('#chBody'); if (!host) return;
     if (!LOADED) { host.innerHTML = '<div class="card empty">Loading…</div>'; return; }
     if (!D || !D.days.length) { host.innerHTML = `<div class="card empty"><h3>No daily reports yet</h3><p class="muted">Import the Recovery report, the Production Tracking report and the Daily Dashboard from the Import tab.</p></div>`; return; }
