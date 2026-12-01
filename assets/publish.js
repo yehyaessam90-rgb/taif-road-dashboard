@@ -176,11 +176,14 @@
 
   // ---------------- viewers: new data published → offer a refresh ----------------
   let SEEN = null;
+  const ONLYJ = document.documentElement.classList.contains('only-j');
   async function poll() {
     try {
       const r = await fetch('data/version.json', { cache: 'no-store' });
       if (!r.ok) return;
-      const v = (await r.json()).rev;
+      let v = (await r.json()).rev;
+      if (ONLYJ) { try { const j = await fetch('data/junctions/index.json', { cache: 'no-store' }); if (j.ok) v += '|' + (await j.json()).rev; } catch (e) { } }
+      if (ONLYJ && SEEN !== null && v !== SEEN) { location.reload(); return; }
       if (SEEN === null) { SEEN = v; return; }
       if (v !== SEEN && !isAdmin() && !$('#newData')) {
         const b = document.createElement('div'); b.id = 'newData'; b.className = 'new-data';
@@ -192,7 +195,7 @@
     } catch (e) { }
   }
   document.addEventListener('visibilitychange', () => { if (!document.hidden) poll(); });
-  setInterval(poll, 3 * 60 * 1000);
+  setInterval(poll, (ONLYJ ? 1 : 3) * 60 * 1000);
 
   window.PUBLISHER = { changed, refresh, publishAll, items };
   A.whenReady(() => { poll(); setTimeout(() => { refresh(); changed(); }, 4000); });

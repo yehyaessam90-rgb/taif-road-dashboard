@@ -927,7 +927,9 @@
   // ---------- tabs / fullscreen / theme ----------
   const ADMIN_HASH = 'bb132136cba17058787561571dffaa8bfe3d15bac2e1d651b5f0fb7f76dfd34b';
   const isAdmin = () => document.documentElement.classList.contains('admin');
+  const ONLY = document.documentElement.classList.contains('only-j') ? 'junctions' : null;
   async function checkAdminLink() {
+    if (ONLY) { document.documentElement.classList.remove('admin'); return; }
     const q = new URLSearchParams(location.search).get('admin');
     if (q === null) return;
     if (q === 'off') { try { localStorage.removeItem('trd_admin'); } catch (e) { } document.documentElement.classList.remove('admin'); }
@@ -949,6 +951,7 @@
   $$('#finSub button').forEach(b => b.onclick = () => showSub(b.dataset.sub));
   try { const fs = localStorage.getItem('trd_finsub'); if (fs) showSub(fs); } catch (e) { }
   function showTab(name) {
+    if (ONLY) name = ONLY;
     if (FIN_SUB[name]) { showSub(FIN_SUB[name]); name = 'financial'; }
     if (name === 'import' && !isAdmin()) name = 'overview';
     if (!$('#tab-' + name)) name = 'overview';
@@ -956,7 +959,7 @@
     { const t = document.querySelector('.side .tab.active, .tabs .tab.active'); if ($('#sideCur') && t) $('#sideCur').textContent = t.textContent.trim(); document.body.classList.remove('side-open'); }
     $$('.panel').forEach(p => p.classList.toggle('active', p.id === 'tab-' + name));
     Object.values(Chart.instances || {}).forEach(c => { try { c.resize(); } catch (e) { } });
-    try { localStorage.setItem('trd_tab', name); } catch (e) { }
+    if (!ONLY) try { localStorage.setItem('trd_tab', name); } catch (e) { }
     if (window.APP && APP.onTab) APP.onTab(name);
   }
   $$('.tab').forEach(t => t.onclick = () => showTab(t.dataset.tab));
@@ -1223,6 +1226,6 @@
   }
   try { const th = localStorage.getItem('trd_theme'); if (th) document.documentElement.dataset.theme = th; } catch (e) { }
   $('#adminExit').onclick = () => { try { localStorage.removeItem('trd_admin'); } catch (e) { } document.documentElement.classList.remove('admin'); showTab('overview'); };
-  checkAdminLink().then(() => { try { const tb = localStorage.getItem('trd_tab'); if (tb) showTab(tb); } catch (e) { } });
+  checkAdminLink().then(() => { if (ONLY) return showTab(ONLY); try { const tb = localStorage.getItem('trd_tab'); if (tb) showTab(tb); } catch (e) { } });
   boot();
 })();

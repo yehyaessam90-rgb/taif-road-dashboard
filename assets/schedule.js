@@ -1350,7 +1350,7 @@
   function renderProgBars() {
     const html = `<span class="muted small">Programme</span><div class="seg">${PROGRAMS.map(p => `<button data-prog="${p.id}" class="${p.id === ACTIVE ? 'on' : ''}" ${PS[p.id] ? '' : 'disabled title="Not published yet"'}>${esc(p.short)}</button>`).join('')}</div>` +
       (S ? `<span class="muted small">Baseline <b>${esc(S.meta.baseline?.file || '—')}</b> · update <b>${esc(S.meta.update?.file || '—')}</b></span>
-        <button class="cut-chip${X.custom ? ' custom' : ''}" data-cut="open" title="Change the cut-off date / hour">Cut-off <b>${fdt(X.dd)}</b>${X.custom ? ' · custom' : ''} ✎</button>` : '');
+        <button class="cut-chip${X.custom ? ' custom' : ''}" data-cut="open" title="Change the cut-off date / hour">Cut-off <b>${fdt(X.dd)}</b>${X.custom ? ' · custom' : ''}<span class="cut-pen"> ✎</span></button>` : '');
     $$('.prog-bar').forEach(el => { el.innerHTML = html; });
     renderCutBox();
   }

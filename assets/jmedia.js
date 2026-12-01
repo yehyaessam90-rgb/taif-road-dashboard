@@ -520,6 +520,8 @@
       }
       const ib = await gh('/git/blobs', { method: 'POST', body: JSON.stringify({ content: b64(new TextEncoder().encode(JSON.stringify(merged, null, 1))), encoding: 'base64' }) });
       tree.push({ path: BASE + 'index.json', mode: '100644', type: 'blob', sha: ib.sha });
+      const vb = await gh('/git/blobs', { method: 'POST', body: JSON.stringify({ content: b64(new TextEncoder().encode(JSON.stringify({ rev: Date.now(), at: new Date().toISOString() }))), encoding: 'base64' }) });
+      tree.push({ path: 'data/version.json', mode: '100644', type: 'blob', sha: vb.sha });
       msg('Creating the commit…');
       const t = await gh('/git/trees', { method: 'POST', body: JSON.stringify({ base_tree: head.tree.sha, tree }) });
       const nDel = OPS.filter(x => x.op === 'delPhoto').length, nMov = OPS.filter(x => x.op === 'movePhoto').length;
