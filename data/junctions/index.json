@@ -1,8 +1,52 @@
 {
  "v": 1,
- "rev": 1796041606612,
- "updated": "2026-11-30T12:26:46.612Z",
+ "rev": 1796108392896,
+ "updated": "2026-12-01T06:59:52.896Z",
  "weeks": [
+  {
+   "date": "2026-12-01",
+   "file": "data/junctions/weekly/2026-12-01.pptx",
+   "name": "Taif Road Project (20) - Junctions Dashboard - 261201 2.pptx",
+   "size": 3034799,
+   "slides": [
+    {
+     "n": 1,
+     "key": "overview",
+     "title": "Taif Road Development — Junctions Daily Dashboard",
+     "plan": 48.07,
+     "act": 26.74
+    },
+    {
+     "n": 2,
+     "key": "J7",
+     "title": "Junction-07 (4+050) · ASEER STREET · Work Follow-Up Status",
+     "plan": 67.33,
+     "act": 47.9
+    },
+    {
+     "n": 3,
+     "key": "J5",
+     "title": "Junction-05 (7+300) · NAJD STREET · Work Follow-Up Status",
+     "plan": 43.18,
+     "act": 21.57
+    },
+    {
+     "n": 4,
+     "key": "J3",
+     "title": "Junction-03 (10+500) · TAIBA STREET · Work Follow-Up Status",
+     "plan": 45.89,
+     "act": 15.8
+    },
+    {
+     "n": 5,
+     "key": "J1",
+     "title": "Junction-01 (15+400) · JEDDAH JUNCTON · Work Follow-Up Status",
+     "plan": 20.06,
+     "act": 12.08
+    }
+   ],
+   "added": "2026-12-01"
+  },
   {
    "date": "2026-11-29",
    "file": "data/junctions/weekly/2026-11-29.pptx",
