@@ -190,7 +190,7 @@
   const kvKeys = () => idb('readonly', s => s.getAllKeys()).catch(() => []);
 
   // every day has the arrays the page reads (older saved copies may miss some)
-  const norm = X => { if (!X || !Array.isArray(X.days)) return null; X.days = X.days.filter(d => d && d.date && d.overall); X.days.forEach(d => { ['sys', 'sum', 'acts', 'lab', 'mac'].forEach(k => { if (!Array.isArray(d[k])) d[k] = []; }); if (d.wsrc === undefined) d.wsrc = null; }); return X; };
+  const norm = X => { if (!X || !Array.isArray(X.days)) return null; X.days = X.days.filter(d => d && d.date); X.days.forEach(d => { ['sys', 'sum', 'acts', 'lab', 'mac'].forEach(k => { if (!Array.isArray(d[k])) d[k] = []; }); if (d.wsrc === undefined) d.wsrc = null; }); return X; };
   async function load() {
     let pub = null, local = await kvGet('data');
     try { const r = await fetch('data/ch035.json', { cache: 'no-store' }); if (r.ok) pub = norm(await r.json()); } catch (e) { }
@@ -210,7 +210,10 @@
     if (D && D.days.length && (!SEL || !D.days.some(d => d.date === SEL))) SEL = D.days[D.days.length - 1].date;
     renderImport(); render();
   }
-  const prevOf = date => { const i = D.days.findIndex(d => d.date === date); return i > 0 ? D.days[i - 1] : null; };
+  const hasProg = d => !!(d && d.overall && isFinite(d.overall.act));
+  const PD = () => D.days.filter(hasProg);
+  // the previous day that has figures
+  const prevOf = date => { const L = PD().filter(d => d.date < date); return L.length ? L[L.length - 1] : null; };
 
   function render() {
     try { render0(); } catch (e) {
@@ -230,7 +233,7 @@
         <div class="ch-head"><div><h3>Ch 0+000 → 3+500 · Main Carriage — daily progress (Recovery)</h3>
           <div class="muted small">${days.length} days · ${fd(days[0].date)} → ${fd(days[days.length - 1].date)} · progress against the recovery plan · source: ${esc(SRC)}</div></div>
           <div class="seg" id="chView"><button data-v="day" class="${VIEW === 'day' ? 'on' : ''}">Day by day</button><button data-v="cum" class="${VIEW === 'cum' ? 'on' : ''}">Cumulative — all days</button></div></div>
-        <div class="ch-days">${VIEW === 'day' ? `<button class="btn ghost" id="chPrev" title="Previous day">◀</button>` : ''}${days.map(d => `<button class="ch-day ${VIEW === 'day' && d.date === sel.date ? 'on' : ''} ${stale(d) ? 'stale' : ''}" data-ch-day="${d.date}" title="${stale(d) ? 'Recovery file not updated — report of ' + fd(d.rep) : ''}"><b>${fdw(d.date)}</b><span>${pc(d.overall && d.overall.act)}${stale(d) ? ' *' : ''}</span></button>`).join('')}${VIEW === 'day' ? `<button class="btn ghost" id="chNext" title="Next day">▶</button>` : ''}</div>
+        <div class="ch-days">${VIEW === 'day' ? `<button class="btn ghost" id="chPrev" title="Previous day">◀</button>` : ''}${days.map(d => `<button class="ch-day ${VIEW === 'day' && d.date === sel.date ? 'on' : ''} ${stale(d) ? 'stale' : ''}" data-ch-day="${d.date}" title="${stale(d) ? 'Recovery file not updated — report of ' + fd(d.rep) : ''}"><b>${fdw(d.date)}</b><span>${hasProg(d) ? pc(d.overall.act) : 'slides only'}${stale(d) ? ' *' : ''}</span></button>`).join('')}${VIEW === 'day' ? `<button class="btn ghost" id="chNext" title="Next day">▶</button>` : ''}</div>
         ${days.some(stale) ? '<div class="muted small" style="margin-top:6px">* the Recovery file in that day\'s folder carries another report date (not updated for that day)</div>' : ''}
       </div>
       ${VIEW === 'day' ? dayHtml(sel) : cumHtml()}`;
@@ -248,6 +251,7 @@
 
   // ---------------- one day ----------------
   function dayHtml(d) {
+    if (!hasProg(d)) return noProgHtml(d);
     const p = prevOf(d.date), o = d.overall || {}, po = p && p.overall;
     const inc = po ? o.act - po.act : null;
     const labN = d.lab.reduce((s, x) => s + (x[0] || 0), 0), macN = d.mac.reduce((s, x) => s + (x[0] || 0), 0);
@@ -273,9 +277,7 @@
         <div class="kpi click" data-ch-x="res" title="Where do these numbers come from?"><div class="lbl">Manpower · equipment <i class="ch-i">ⓘ</i></div><div class="val">${d.wsrc === null ? '—' : nf(labN) + ' · ' + nf(macN)}</div><div class="muted small">${d.wsrc === null ? 'not entered' : d.lab.length + ' teams · ' + d.mac.length + ' equipment lines'}</div></div>
         <div class="kpi click" data-ch-x="rem" title="How is this calculated?"><div class="lbl">Days to contract completion <i class="ch-i">ⓘ</i></div><div class="val">${d.rem ?? '—'}</div><div class="muted small">as of ${fdw(d.rep || d.date)}</div></div>
       </div>
-      <div class="card ch-dash"><div class="card-h"><h3>Daily Dashboard · ${fdw(d.date)}</h3>
-        <div class="ch-dash-bar">${d.deck ? `<div class="seg" id="chSlides"></div><button class="btn ghost" id="chSlPrev" title="Previous slide">◀</button><button class="btn ghost" id="chSlNext" title="Next slide">▶</button><button class="btn ghost" id="chFull" title="Full screen">⛶</button><a class="btn ghost" id="chDl" title="Download the PowerPoint">⬇ .pptx</a>` : ''}</div></div>
-        <div class="ch-deck" id="chDeck">${d.deck ? '<div class="muted">Opening the presentation…</div>' : '<div class="muted">No Daily Dashboard for this day.</div>'}</div></div>
+      ${deckCard(d)}
       <div class="grid g-1-1">
         <div class="card"><div class="card-h"><h3>Planned vs actual up to ${fd(d.date)}</h3></div><div class="chart-box"><canvas id="chCum"></canvas></div></div>
         <div class="card"><div class="card-h"><h3>Progress by scope · ${fd(d.rep || d.date)}</h3><span class="muted small">weight = share of the budgeted cost</span></div>
@@ -288,6 +290,16 @@
       <div class="card"><div class="card-h"><h3>Equipment on ${fdw(d.date)} (${d.mac.length})</h3><span class="muted small">${nf(macN)} units</span></div>${work(d.mac, true)}</div>
       <div class="card ch-acts"><div class="card-h"><h3>Activities · ${fd(d.rep || d.date)}</h3><input type="search" id="chActQ" placeholder="Search ID or activity…"></div>
         <div class="table-wrap"><table class="tbl small"><thead><tr><th>WBS / Activity ID</th><th>Activity</th><th>Planned start</th><th>Planned finish</th><th class="n">Planned</th><th>Actual start</th><th>Actual finish</th><th class="n">Actual</th><th style="width:90px"></th><th class="n" title="Actual % change since the previous day">Δ day</th><th class="n" title="Start variance (days)">S.Var</th><th class="n" title="Finish variance (days)">F.Var</th><th>Estimate finish</th></tr></thead><tbody>${actRows}</tbody></table></div></div>`;
+  }
+  const deckCard = d => `<div class="card ch-dash"><div class="card-h"><h3>Daily Dashboard · ${fdw(d.date)}</h3>
+        <div class="ch-dash-bar">${d.deck ? `<div class="seg" id="chSlides"></div><button class="btn ghost" id="chSlPrev" title="Previous slide">◀</button><button class="btn ghost" id="chSlNext" title="Next slide">▶</button><button class="btn ghost" id="chFull" title="Full screen">⛶</button><a class="btn ghost" id="chDl" title="Download the PowerPoint">⬇ .pptx</a>` : ''}</div></div>
+        <div class="ch-deck" id="chDeck">${d.deck ? '<div class="muted">Opening the presentation…</div>' : '<div class="muted">No Daily Dashboard for this day.</div>'}</div></div>`;
+  // a day with only some of its files (e.g. the Dashboard but not yet the Recovery report)
+  function noProgHtml(d) {
+    const last = prevOf(d.date);
+    return `<p class="ch-note warn"><b>${fdw(d.date)}:</b> ${d.deck ? 'only the Daily Dashboard is loaded for this day' : 'no progress report is loaded for this day'} — the <b>Recovery</b> report (…${d.date.slice(8, 10)}-${new Date(d.date + 'T00:00:00Z').toLocaleDateString('en-GB', { month: 'short', timeZone: 'UTC' })}-${d.date.slice(0, 4)}.xlsx - Recovery.xlsx) is needed for the progress figures${d.lab.length || d.mac.length ? '' : ', and the <b>Production Tracking</b> report for the teams / equipment'}. Upload it from Import → 7.${last ? ` The cumulative figures stay at ${fdw(last.date)} (${pc(last.overall.act)}) until then.` : ''}</p>
+      ${deckCard(d)}
+      ${d.lab.length || d.mac.length ? `<div class="card"><div class="card-h"><h3>Works done on ${fdw(d.date)} — teams (${d.lab.length})</h3></div><div class="table-wrap"><table class="tbl small"><thead><tr><th class="n">Nos</th><th>Team</th><th>Group</th><th>Activity</th><th>Work description</th><th>Chainage</th><th class="n">Qty</th><th>Unit</th></tr></thead><tbody>${d.lab.map(x => `<tr><td class="n">${nf(x[0])}</td><td>${esc(x[1] || '')}</td><td>${esc(x[2] || '')}</td><td>${esc(x[3] || '')}</td><td class="desc">${esc(x[4] || '')}</td><td>${esc(x[5] || '')}</td><td class="n">${nf(x[6], 2)}</td><td>${esc(x[7] || '')}</td></tr>`).join('')}</tbody></table></div></div>` : ''}`;
   }
   const bar = (a, p) => a === null || a === undefined ? '' : `<div class="pbar"><div class="t"><i style="width:${Math.min(100, a * 100)}%"></i>${p !== null && p !== undefined ? `<span class="pl" style="left:${Math.min(100, p * 100)}%"></span>` : ''}</div></div>`;
 
@@ -402,8 +414,9 @@
     const t = e.target.closest('[data-ch-x],[data-ch-open]');
     if (!t || !D || (!host || !host.contains(t)) && !md) return;
     if (t.dataset.chOpen) { SEL = t.dataset.chOpen; VIEW = 'day'; if (A.Details.close) A.Details.close(); else { const c = document.querySelector('#mClose'); c && c.click(); } render(); return; }
-    const d = D.days.find(x => x.date === SEL) || D.days[D.days.length - 1];
-    const v = explain(t.dataset.chX, d);
+    let d = D.days.find(x => x.date === SEL) || D.days[D.days.length - 1];
+    if (!hasProg(d)) d = prevOf(d.date) || PD()[PD().length - 1];
+    const v = d && explain(t.dataset.chX, d);
     if (v) { e.stopPropagation(); A.Details.open(() => v); }
   });
 
@@ -446,9 +459,9 @@
 
   // ---------------- all days (cumulative) ----------------
   // the real reports (a stale copy in a later folder adds no point to the curve)
-  const reports = () => { const seen = new Set(); return D.days.filter(d => { const k = d.rep || d.date; if (seen.has(k)) return false; seen.add(k); return true; }); };
+  const reports = () => { const seen = new Set(); return PD().filter(d => { const k = d.rep || d.date; if (seen.has(k)) return false; seen.add(k); return true; }); };
   function cumHtml() {
-    const days = D.days, names = [];
+    const days = PD(), names = [];
     days.forEach(d => d.sys.forEach(s => { if (!names.some(n => skey(n) === skey(s[0]))) names.push(s[0]); }));
     const val = (d, n) => { const s = d.sys.find(x => skey(x[0]) === skey(n)); return s ? s[3] : null; };
     const rows = days.map((d, i) => {
@@ -486,6 +499,7 @@
   function chart(id, cfg) { if (CH[id]) CH[id].destroy(); const el = document.getElementById(id); if (el) CH[id] = new Chart(el, cfg); }
   function drawCharts(sel) {
     const R = reports().filter(d => VIEW !== 'day' || (d.rep || d.date) <= (sel.rep || sel.date));
+    if (!document.getElementById('chCum')) return;
     const labels = R.map(d => fd(d.rep || d.date));
     const pct = v => v + '%';
     chart('chCum', {
@@ -498,12 +512,13 @@
     if (VIEW !== 'cum') return;
     chart('chInc', { type: 'bar', data: { labels, datasets: [{ label: 'Actual gained (%)', data: R.map((d, i) => i ? +((d.overall.act - R[i - 1].overall.act) * 100).toFixed(3) : null), backgroundColor: css('--s1') }, { label: 'Planned (%)', data: R.map((d, i) => i ? +((d.overall.plan - R[i - 1].overall.plan) * 100).toFixed(3) : null), backgroundColor: css('--s2') }] },
       options: A.baseOpts({ scales: { y: { ticks: { callback: v => v + '%' } } } }) });
-    const days = D.days;
+    const days = PD();
     chart('chRes', { type: 'bar', data: { labels: days.map(d => fd(d.date)), datasets: [{ label: 'Labour', data: days.map(d => d.wsrc === null ? null : d.lab.reduce((s, x) => s + (x[0] || 0), 0)), backgroundColor: css('--s3') }, { label: 'Equipment', data: days.map(d => d.wsrc === null ? null : d.mac.reduce((s, x) => s + (x[0] || 0), 0)), backgroundColor: css('--s2') }] }, options: A.baseOpts({}) });
   }
 
   function exportXlsx() {
     const wb = XLSX.utils.book_new();
+    const D = Object.assign({}, window.CH035.data, { days: PD() });
     const names = []; D.days.forEach(d => d.sys.forEach(s => { if (!names.includes(s[0])) names.push(s[0]); }));
     const cum = [['Day', 'Report date', ...names, 'Planned (recovery)', 'Overall actual', 'Gained', 'Labour', 'Equipment']].concat(D.days.map((d, i) => [d.date, d.rep, ...names.map(n => { const s = d.sys.find(x => x[0] === n); return s ? s[3] : null; }), d.overall.plan, d.overall.act, i ? d.overall.act - D.days[i - 1].overall.act : null, d.lab.reduce((s, x) => s + (x[0] || 0), 0), d.mac.reduce((s, x) => s + (x[0] || 0), 0)]));
     XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(cum), 'Cumulative');
@@ -554,6 +569,7 @@
       } catch (e) { msgs.push(`✗ ${f.name}: ${e.message}`); }
       st.innerHTML = msgs.map(esc).join('<br>');
     }
+    if (base) { const miss = base.days.filter(d => !hasProg(d)).map(d => fd(d.date)); if (miss.length) msgs.push(`⚠ No Recovery report yet for ${miss.join(', ')} — the Dashboard is shown, but the progress figures need the "… - Recovery.xlsx" file of that day.`); }
     if (base) { base.updated = new Date().toISOString().slice(0, 10); D = base; SRC = 'local import (not published yet)'; await kvSet('data', D); SEL = D.days[D.days.length - 1].date; render(); if (window.PUBLISHER) PUBLISHER.changed(); }
     st.innerHTML = msgs.map(esc).join('<br>') + '<br>' + (window.PUBLISHER ? 'Publish with the bar at the top to update the public link.' : '');
   }
