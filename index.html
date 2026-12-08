@@ -36,7 +36,7 @@
   try { if (!document.documentElement.classList.contains('only-j') && localStorage.getItem('trd_admin') === 'bb132136cba17058787561571dffaa8bfe3d15bac2e1d651b5f0fb7f76dfd34b') document.documentElement.classList.add('admin'); } catch (e) { }
 </script>
 <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="assets/styles.css?v=202612021000">
+<link rel="stylesheet" href="assets/styles.css?v=202612081200">
 <script>
   window.addEventListener('error', function (e) {
     var b = document.getElementById('jsErr');
@@ -44,8 +44,8 @@
     b.innerHTML = '⚠ The page did not load completely (' + (e.message || 'script error') + '). Press <b>Ctrl + F5</b> to reload the latest version.';
   });
 </script>
-<script src="assets/vendor/chart.umd.min.js?v=202612021000"></script>
-<script src="assets/vendor/xlsx.full.min.js?v=202612021000"></script>
+<script src="assets/vendor/chart.umd.min.js?v=202612081200"></script>
+<script src="assets/vendor/xlsx.full.min.js?v=202612081200"></script>
 </head>
 <body>
 <header class="topbar">
@@ -89,6 +89,8 @@
   <button class="tab" data-tab="ch035" title="Chainage 0.00 – 3.50"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 21L10 3M17 21L14 3M12 6v2M12 11v2M12 16v2"/></svg><span>Chainage 0.00 – 3.50</span></button>
   <button class="tab" data-tab="weekly" title="Weekly Report"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 2h9l5 5v15H6z"/><path d="M14 2v6h6M9 13h8M9 17h6"/></svg><span>Weekly Report</span></button>
   <button class="tab" data-tab="events" title="Events"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h16v12H8l-4 4z"/><path d="M8 9h8M8 12h5"/></svg><span>Events</span></button>
+  <div class="side-g">Control</div>
+  <button class="tab" data-tab="risk" title="Risk &amp; Issues"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18h.01"/></svg><span>Risk &amp; Issues</span></button>
   <div class="side-g">Analysis</div>
   <button class="tab" data-tab="outlook" title="Forecast"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17l6-6 4 4 8-8M15 7h6v6"/></svg><span>Forecast</span></button>
   <button class="tab" data-tab="compare" title="Compare Programmes"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3v18M16 3v18M3 8h5M16 16h5M3 16h5M16 8h5"/></svg><span>Compare Programmes</span></button>
@@ -187,6 +189,11 @@
   <!-- CHAINAGE 0.00 – 3.50 — daily progress reports of the main carriage -->
   <section class="panel" id="tab-ch035">
     <div id="chBody"></div>
+  </section>
+
+  <!-- RISK & ISSUES — weekly risk register, issue log, key risks vs P6, supply chain, permits, lessons -->
+  <section class="panel" id="tab-risk">
+    <div id="riskBody"></div>
   </section>
 
   <!-- EVENTS — NCOs and owner instructions with their letters -->
@@ -396,6 +403,11 @@
       <div id="chImport"></div>
     </div>
     <div class="card">
+      <div class="card-h"><h3>8 · Risk &amp; Issues weekly files (.xlsx)</h3></div>
+      <p>The files of each weekly risk cycle (Drive › 06_ Weekly Reports › Week NN): <b>Risk Register</b>, <b>Issue Log</b>, <b>Weekly Risks &amp; Issues Report</b> and <b>Supply Chain Status Survey</b>; the <b>Lessons Learnt</b> and <b>Approvals &amp; Permits</b> registers when they change. They feed the <b>Risk &amp; Issues</b> page.</p>
+      <div id="riskImport"></div>
+    </div>
+    <div class="card">
       <div class="card-h"><h3>Import log</h3></div>
       <pre id="importLog" class="log">No file imported in this session.</pre>
     </div>
@@ -424,20 +436,22 @@
 </div>
 
 <div id="tooltipHost"></div>
-<script src="data/default-data.js?v=202612021000"></script>
-<script src="assets/xer.js?v=202612021000"></script>
-<script src="assets/app.js?v=202612021000"></script>
-<script src="assets/schedule.js?v=202612021000"></script>
-<script src="assets/weekly.js?v=202612021000"></script>
-<script src="assets/logic.js?v=202612021000"></script>
-<script src="assets/outlook.js?v=202612021000"></script>
-<script src="assets/revise.js?v=202612021000"></script>
-<script src="assets/events.js?v=202612021000"></script>
-<script src="assets/jmedia.js?v=202612021000"></script>
-<script src="assets/publish.js?v=202612021000"></script>
-<script src="assets/explorer.js?v=202612021000"></script>
-<script src="assets/sop.js?v=202612021000"></script>
-<script src="assets/ch035.js?v=202612021000"></script>
-<script src="assets/print.js?v=202612021000"></script>
+<script src="data/default-data.js?v=202612081200"></script>
+<script src="assets/xer.js?v=202612081200"></script>
+<script src="assets/app.js?v=202612081200"></script>
+<script src="assets/schedule.js?v=202612081200"></script>
+<script src="assets/weekly.js?v=202612081200"></script>
+<script src="assets/logic.js?v=202612081200"></script>
+<script src="assets/outlook.js?v=202612081200"></script>
+<script src="assets/revise.js?v=202612081200"></script>
+<script src="assets/events.js?v=202612081200"></script>
+<script src="assets/jmedia.js?v=202612081200"></script>
+<script src="assets/publish.js?v=202612081200"></script>
+<script src="assets/explorer.js?v=202612081200"></script>
+<script src="assets/sop.js?v=202612081200"></script>
+<script src="assets/risk-parse.js?v=202612081200"></script>
+<script src="assets/risk.js?v=202612081200"></script>
+<script src="assets/ch035.js?v=202612081200"></script>
+<script src="assets/print.js?v=202612081200"></script>
 </body>
 </html>
