@@ -880,3 +880,4 @@ html.only-j .cut-pen { display: none; }
 #riskBody td.rk-bar { min-width: 220px; }
 #riskBody td.nowrap { white-space: nowrap; }
 .rk-lg { color: var(--text-2); }
+.warn-t { color: var(--warn); font-size: 11.5px; }

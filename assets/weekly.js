@@ -15,6 +15,18 @@
   const clean = s => String(s ?? '').replace(/\s+/g, ' ').trim();
   const norm = s => clean(s).toLowerCase();
 
+  // cumulative progress of a report: the OVERALL PROGRESS row of the progress table (planned / actual to date);
+  // the summary table at the top of the report is only a fallback — it is sometimes left at last week's figures
+  const num0 = v => v === null || v === undefined || v === '' || !isFinite(v) ? null : +v;
+  function sumOf(w) {
+    const s = (w && w.summary) || {}, p = ((w && w.progress) || []).find(r => /overall/i.test(r.name || '')) || ((w && w.progress) || [])[0] || {};
+    const cp = num0(p.cumPlan), ca = num0(p.cumAct), pp = num0(p.prevPlan), pa = num0(p.prevAct);
+    const has = cp !== null && ca !== null;
+    const out = { planned: has ? cp : s.planned, actual: has ? ca : s.actual, varWeek: has ? +(ca - cp).toFixed(2) : s.varWeek,
+      varLast: pp !== null && pa !== null ? +(pa - pp).toFixed(2) : s.varLast, src: has ? 'progress' : 'summary' };
+    out.stale = has && s.actual !== null && s.actual !== undefined && (Math.abs(s.actual - ca) > 0.005 || Math.abs((s.planned ?? cp) - cp) > 0.005) ? { planned: s.planned, actual: s.actual } : null;
+    return out;
+  }
   function unzip(buf) {
     const c = XLSX.CFB.read(new Uint8Array(buf), { type: 'array' });
     const get = p => { const i = c.FullPaths.findIndex(x => x.endsWith('/' + p)); return i < 0 ? null : c.FileIndex[i].content; };
@@ -417,7 +429,7 @@
     latest: () => {
       const w = WEEKS[WEEKS.length - 1];
       if (!w) return null;
-      const s = w.summary || {}, mp = w.manpower || {}, eq = w.equipment || {}, f = w.finish || {};
+      const s = sumOf(w), mp = w.manpower || {}, eq = w.equipment || {}, f = w.finish || {};
       return { label: weekLabel(w), no: w.no, dated: w.progressDated || w.to, planned: s.planned, actual: s.actual, varWeek: s.varWeek, varLast: s.varLast,
         wkPlan: (w.progress || [])[0]?.wkPlan, wkAct: (w.progress || [])[0]?.wkAct, forecastFinish: f.forecast, plannedFinish: f.planned,
         manpower: mp.combinedAvg || mp.avg, equipment: eq.avg, rfiOpen: w.rfi?.open, risks: (w.risks || []).length };
@@ -426,7 +438,8 @@
       const pts = [];
       WEEKS.forEach(w => {
         const d = w.progressDated || w.to;
-        if (d && w.summary && w.summary.planned !== null) pts.push({ date: d, planned: w.summary.planned, actual: w.summary.actual, remarks: 'Weekly report No.' + (w.no ?? '') });
+        const s = sumOf(w);
+        if (d && s.planned !== null && s.planned !== undefined) pts.push({ date: d, planned: s.planned, actual: s.actual, remarks: 'Weekly report No.' + (w.no ?? '') });
       });
       return pts;
     }
@@ -459,13 +472,13 @@
     const idx = WEEKS.indexOf(w), prev = WEEKS[idx - 1];
     $('#wkMeta').innerHTML = w.meta ? `Cut-off ${fd(w.meta.cutoff)} · ${esc(w.meta.desc || '')} · Prepared ${esc(w.meta.prepared)} · Checked ${esc(w.meta.checked)} · Approved ${esc(w.meta.approved)}` : esc(w.file);
 
-    const s = w.summary || {}, f = w.finish || {}, d = w.duration || {}, mp = w.manpower || {}, eq = w.equipment || {};
+    const s = sumOf(w), f = w.finish || {}, d = w.duration || {}, mp = w.manpower || {}, eq = w.equipment || {};
     const hse = lbl => (w.hse || []).find(h => new RegExp(lbl, 'i').test(h.label));
     const safe = hse('safe man'), lti = hse('lost time'), nm = hse('near miss');
     const slip = f.planned && f.forecast ? Math.round((Date.parse(f.forecast) - Date.parse(f.planned)) / 864e5) : null;
     const dTot = mp.totalDaily ? mp.totalDaily.filter(Boolean) : [];
     $('#wkKpis').innerHTML = [
-      K('Actual progress', fmtP(s.actual), `Planned ${fmtP(s.planned)} · var ${sgn(s.varWeek)} (last week ${sgn(s.varLast)})`, 'progress', s.actual),
+      K('Actual progress', fmtP(s.actual), `Planned ${fmtP(s.planned)} · var ${sgn(s.varWeek)} (last week ${sgn(s.varLast)})${s.stale ? `<br><span class="warn-t" title="The summary table at the top of the report was not updated this week">⚠ report summary table still shows ${fmtP(s.stale.actual)} / ${fmtP(s.stale.planned)} — using the Overall progress table</span>` : ''}`, 'progress', s.actual),
       K('Weekly progress', `${fmtP((w.progress || [])[0]?.wkAct)}`, `Planned this week ${fmtP((w.progress || [])[0]?.wkPlan)}`, 'progress'),
       K('Forecast finish', fd(f.forecast), f.planned ? `Planned ${fd(f.planned)}${slip !== null ? ' · ' + (slip > 0 ? '+' : '') + slip + ' d' : ''}` : '', 'dates'),
       K('Time elapsed', fmtP(d.elapsedPct, 1), d.contract ? `${d.elapsed} of ${d.contract} days · ${d.remaining} left` : '', 'dates', d.elapsedPct),
@@ -608,7 +621,7 @@
     // trends
     const pts = [];
     WEEKS.forEach((x, i) => {
-      const s = x.summary || {}, p0 = (x.progress || [])[0] || {};
+      const s = sumOf(x), p0 = (x.progress || [])[0] || {};
       if (i === 0 && p0.prevPlan !== null && p0.prevPlan !== undefined) pts.push({ l: 'Prev. of No.' + (x.no ?? ''), p: p0.prevPlan, a: p0.prevAct });
       pts.push({ l: 'No.' + (x.no ?? '') + ' ' + fd(x.progressDated || x.to).slice(0, 6), p: s.planned ?? p0.cumPlan, a: s.actual ?? p0.cumAct, k: key(x) });
     });
