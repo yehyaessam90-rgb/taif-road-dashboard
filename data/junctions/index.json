@@ -1,7 +1,7 @@
 {
  "v": 1,
- "rev": 1796807671609,
- "updated": "2026-12-09T09:14:31.609Z",
+ "rev": 1796807732226,
+ "updated": "2026-12-09T09:15:32.226Z",
  "weeks": [
   {
    "date": "2026-12-08",
@@ -607,39 +607,6 @@
      "h": 590,
      "cap": "",
      "name": "6.jpeg"
-    }
-   ]
-  },
-  {
-   "date": "2026-12-08",
-   "key": "J1",
-   "photos": [
-    {
-     "file": "data/junctions/daily/2026-12-08/J5/07.jpg",
-     "thumb": "data/junctions/daily/2026-12-08/J5/07_t.jpg",
-     "size": 261249,
-     "w": 1280,
-     "h": 960,
-     "cap": "",
-     "name": "7.jpeg"
-    },
-    {
-     "file": "data/junctions/daily/2026-12-08/J5/08.jpg",
-     "thumb": "data/junctions/daily/2026-12-08/J5/08_t.jpg",
-     "size": 171133,
-     "w": 1280,
-     "h": 960,
-     "cap": "",
-     "name": "8.jpeg"
-    },
-    {
-     "file": "data/junctions/daily/2026-12-08/J5/09.jpg",
-     "thumb": "data/junctions/daily/2026-12-08/J5/09_t.jpg",
-     "size": 273182,
-     "w": 1280,
-     "h": 960,
-     "cap": "",
-     "name": "9.jpeg"
     }
    ]
   },
