@@ -131,8 +131,10 @@
       const all = shapes.map(s => s.t).join('\n');
       const st = /STATUS\s+(\d{1,2})\s+([A-Za-z]{3,})\.?\s+(\d{4})/i.exec(all);
       if (st && !status) { const t = Date.parse(`${st[1]} ${st[2]} ${st[3]} UTC`); if (!isNaN(t)) status = new Date(t).toISOString().slice(0, 10); }
-      const jm = /Junction[\s\-_]*0?([1357])\b/i.exec(all);
-      const key = jm ? 'J' + jm[1] : i === 0 ? 'overview' : '';
+      // a slide about one bridge names one junction; the overview pages (cover, executive summary,
+      // sequences…) name several or none — whatever their number and order in the deck
+      const nums = [...new Set([...all.matchAll(/Junction[\s\-_]*0?([1357])(?!\d)/gi)].map(m => m[1]))];
+      const key = nums.length === 1 ? 'J' + nums[0] : 'overview';
       const pct = lbl => {
         // the figure sits right above its label. Old boxes are sometimes left hidden behind the
         // current ones, so take the last one drawn (the one on top); a stray label elsewhere
@@ -143,10 +145,16 @@
           const c = shapes.map((s, i) => Object.assign({ i }, s)).filter(s => /^\s*\d{1,3}(\.\d+)?\s*%\s*$/.test(s.t) && s.y < L.y && L.y - s.y < 1500000 && Math.abs(s.x - L.x) < 800000).pop();
           if (c) return parseFloat(c.t);
         }
+        // some layouts put the figure just under its label
+        for (let k = labels.length - 1; k >= 0; k--) {
+          const L = labels[k];
+          const c = shapes.map((s, i) => Object.assign({ i }, s)).filter(s => /^\s*\d{1,3}(\.\d+)?\s*%\s*$/.test(s.t) && s.y > L.y && s.y - L.y < 600000 && Math.abs(s.x - L.x) < 800000).pop();
+          if (c) return parseFloat(c.t);
+        }
         return null;
       };
       const title = (shapes.find(s => /Junction|Dashboard/i.test(s.t) && s.t.length < 120 && /Junction/i.test(s.t)) || shapes[0] || { t: '' }).t.split('\n')[0];
-      return { n: i + 1, key, title, plan: pct(/^(OVERALL\s+JUNCTIONS\s+)?PLAN(NED)?\s*$/i), act: pct(/^(OVERALL\s+JUNCTIONS\s+)?ACTUAL\s*$/i) };
+      return { n: i + 1, key, title, plan: pct(/^(OVERALL\s+(JUNCTIONS\s+)?)?PLAN(NED)?\s*$/i), act: pct(/^(OVERALL\s+(JUNCTIONS\s+)?)?ACTUAL\s*$/i) };
     });
     return { status, slides };
   }
@@ -179,11 +187,12 @@
     const daysAll = IDX.daily;
     const tile = s => {
       if (!s) return '';
-      const p = prev && prev.slides.find(x => x.key === s.key), dA = p && p.act !== null && s.act !== null ? s.act - p.act : null;
+      const p = prev && (prev.slides.find(x => x.key === s.key && x.act !== null) || prev.slides.find(x => x.key === s.key)), dA = p && p.act !== null && s.act !== null ? s.act - p.act : null;
       return `<div class="jm-tile click" data-jm-go="${s.n - 1}"><span>${esc(KNAME[s.key] || 'Slide ' + s.n)}</span><b>${s.act !== null ? s.act.toFixed(2) + '%' : '—'}</b><em>planned ${s.plan !== null ? s.plan.toFixed(2) + '%' : '—'}${dA !== null ? ` · <i class="${dA >= 0 ? 'pos' : 'neg'}">${dA >= 0 ? '+' : ''}${dA.toFixed(2)}% vs ${fd(prev.date).slice(0, 6)}</i>` : ''}</em></div>`;
     };
     const order = ['overview', ...KEYS];
-    const tiles = w ? order.map(k => tile(w.slides.find(s => s.key === k))).join('') : '';
+    const pick = k => w.slides.find(s => s.key === k && s.act !== null) || w.slides.find(s => s.key === k);
+    const tiles = w ? order.map(k => tile(pick(k))).join('') : '';
     return `<div class="card jm-week">
       <div class="card-h"><h3>Weekly update</h3>
         <div class="jm-sel"><label class="muted small">Week</label><select id="jmWeek">${IDX.weeks.map(x => `<option value="${x.date}" ${x.date === SEL ? 'selected' : ''}>Status ${fd(x.date)}${x === IDX.weeks[0] ? ' (latest)' : ''}</option>`).join('')}</select>
@@ -192,7 +201,7 @@
       <div class="jm-main">
         <div class="jm-deck-col">
           <div class="jm-bar"><button class="btn" id="jmPrev" title="Previous slide">◀</button><span id="jmPos" class="muted small">Loading presentation…</span><button class="btn" id="jmNext" title="Next slide">▶</button>
-            <div class="seg" id="jmJump">${w ? order.map(k => { const s = w.slides.find(x => x.key === k); return s ? `<button data-jm-go="${s.n - 1}">${k === 'overview' ? 'Overview' : k}</button>` : ''; }).join('') : ''}</div>
+            <div class="seg" id="jmJump">${w ? order.map(k => { const L = w.slides.filter(x => x.key === k); return k === 'overview' ? L.map((s, i) => `<button data-jm-go="${s.n - 1}" title="Overview page ${i + 1} (slide ${s.n})">${i ? 'Overview ' + (i + 1) : 'Overview'}</button>`).join('') : L[0] ? `<button data-jm-go="${L[0].n - 1}">${k}</button>` : ''; }).join('') : ''}</div>
             <button class="btn ghost" id="jmFull" title="Full screen">⛶</button><a class="btn ghost" id="jmDl" href="#" title="Download the PowerPoint">⬇ .pptx</a></div>
           <div class="jm-deck" id="jmDeck"></div>
         </div>
@@ -218,7 +227,7 @@
   }
   function historyTable() {
     const ws = IDX.weeks.slice(0, 12);
-    const row = k => `<tr><td><b>${esc(KNAME[k])}</b></td>${ws.map(w => { const s = w.slides.find(x => x.key === k); return `<td class="n ${w.date === SEL ? 'jm-cur' : ''}">${s && s.act !== null ? s.act.toFixed(2) + '%' : '—'}<div class="muted small">${s && s.plan !== null ? 'pl ' + s.plan.toFixed(2) + '%' : ''}</div></td>`; }).join('')}</tr>`;
+    const row = k => `<tr><td><b>${esc(KNAME[k])}</b></td>${ws.map(w => { const s = w.slides.find(x => x.key === k && x.act !== null) || w.slides.find(x => x.key === k); return `<td class="n ${w.date === SEL ? 'jm-cur' : ''}">${s && s.act !== null ? s.act.toFixed(2) + '%' : '—'}<div class="muted small">${s && s.plan !== null ? 'pl ' + s.plan.toFixed(2) + '%' : ''}</div></td>`; }).join('')}</tr>`;
     return `<details class="jm-hist"><summary><b>Progress by week</b> <span class="muted small">actual · planned, from each weekly presentation</span></summary>
       <div class="table-wrap"><table class="tbl"><thead><tr><th>Status</th>${ws.map(w => `<th class="n click ${w.date === SEL ? 'jm-cur' : ''}" data-jm-week="${w.date}">${fd(w.date)}</th>`).join('')}</tr></thead><tbody>${['overview', ...KEYS].map(row).join('')}</tbody></table></div></details>`;
   }
