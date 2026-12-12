@@ -12,7 +12,8 @@
   const isNum = v => typeof v === 'number' && isFinite(v);
   const dstr = v => isNum(v) && v > 20000 ? new Date(X0 + Math.round(v) * DAY).toISOString().slice(0, 10) : (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}/.test(v) ? v.slice(0, 10) : null);
   const tstr = v => { if (!isNum(v)) return typeof v === 'string' ? v.trim() : null; const m = Math.round((v % 1) * 1440); return String(Math.floor(m / 60) % 24).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); };
-  const num = (v, d = 5) => isNum(v) ? +v.toFixed(d) : null;
+  // numbers are sometimes typed as text in the daily sheets ("10", "1,250")
+  const num = (v, d = 5) => { if (typeof v === 'string' && /^\s*-?[\d,]+(\.\d+)?\s*$/.test(v)) v = +v.replace(/[,\s]/g, ''); return isNum(v) ? +v.toFixed(d) : null; };
   const txt = v => v === null || v === undefined ? null : String(v).replace(/\s+/g, ' ').trim() || null;
   // always from A1, so the column numbers below are the sheet's own columns
   const sheet = (XL, wb, re) => { const n = wb.SheetNames.find(s => re.test(s.trim())); if (!n || !wb.Sheets[n]['!ref']) return null; const rg = XL.utils.decode_range(wb.Sheets[n]['!ref']); rg.s.r = 0; rg.s.c = 0; return XL.utils.sheet_to_json(wb.Sheets[n], { header: 1, raw: true, defval: null, blankrows: true, range: rg }); };
@@ -105,7 +106,9 @@
     }
     const prog = { rep, file: fileName || null, no, rem, fin, overall, sys, sum, acts, wsum, wtot };
     const out = { kind, date, rep, prog };
-    if (kind === 'pt') out.works = works(XL, wb, date, fileName);
+    // teams / equipment of the day: any workbook that carries the Production Tracking sheets (a combined
+    // Recovery + Production Tracking file has both)
+    if (kind === 'pt' || wb.SheetNames.some(n => /^production tracking/i.test(n.trim()))) out.works = works(XL, wb, date, fileName);
     return out;
   }
 
