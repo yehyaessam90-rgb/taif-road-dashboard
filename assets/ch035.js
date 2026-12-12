@@ -202,11 +202,24 @@
     if (local && local.v !== 2) { await kvDel('data'); local = null; }
     local = norm(local);
     if (local && pub) {
+      // merge day by day and field by field: a part only replaces the published one when it has content
+      // (e.g. a copy saved before a fix, with no teams, must not hide the published teams)
       const newer = (local.updated || '') >= (pub.updated || '');
-      const byDate = {}; pub.days.forEach(d => { byDate[d.date] = d; });
-      let extra = 0; local.days.forEach(d => { if (!byDate[d.date]) { byDate[d.date] = d; extra++; } else if (newer) byDate[d.date] = d; });
-      if (!extra && !newer) { await kvDel('data'); D = pub; SRC = 'published'; }
-      else { D = Object.assign({}, pub, { days: Object.values(byDate).sort((a, b) => a.date.localeCompare(b.date)), updated: local.updated }); SRC = 'published + local import (not published yet)'; }
+      const byDate = {}; pub.days.forEach(d => { byDate[d.date] = Object.assign({}, d); });
+      local.days.forEach(L => {
+        const Pd = byDate[L.date];
+        if (!Pd) { byDate[L.date] = L; return; }
+        if (newer && hasProg(L)) ['rep', 'file', 'no', 'rem', 'fin', 'overall', 'sys', 'sum', 'acts', 'wsum', 'wtot', 'src'].forEach(k => { if (L[k] !== undefined) Pd[k] = L[k]; });
+        if ((L.lab.length || L.mac.length) && (newer || !(Pd.lab.length || Pd.mac.length))) ['lab', 'mac', 'wsrc', 'wnote', 'wfile'].forEach(k => { Pd[k] = L[k]; });
+        if (L.deck) Pd.deck = L.deck;
+      });
+      const days = Object.values(byDate).sort((a, b) => a.date.localeCompare(b.date));
+      if (JSON.stringify(days) === JSON.stringify(pub.days)) { await kvDel('data'); D = pub; SRC = 'published'; }
+      else {
+        D = Object.assign({}, pub, { days, updated: local.updated > pub.updated ? local.updated : pub.updated });
+        SRC = 'published + local import (not published yet)';
+        await kvSet('data', D);   // what the publish bar sends is this merged set, never the stale copy
+      }
     } else if (local) { D = local; SRC = 'local import (not published yet)'; }
     else { D = pub; SRC = pub ? 'published' : ''; }
     LOADED = true;
